@@ -768,3 +768,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Welcome+ IT: readable tables and catalogue */
+.outils-it-table-wrap{overflow-x:visible;min-width:0}
+.outils-it-table{width:100%;min-width:0;table-layout:fixed;white-space:normal}
+.outils-it-table th,.outils-it-table td{white-space:normal;overflow-wrap:anywhere;padding:10px 6px;font-size:clamp(10px,0.9vw,13px);vertical-align:middle}
+.outils-it-table th{color:#45665a;background:#edf5ef}
+.outils-it-table td:nth-child(2){font-weight:650;color:#174b40}
+.outils-it-table th:nth-child(2){width:18%}
+.outils-it-table th:nth-child(3){width:17%}
+.outils-it-table button{max-width:100%;white-space:normal;padding:7px 5px;font-size:11px}
+.outils-it-table tbody tr:hover{background:#f1f8f4}
+.outils-it-status{white-space:normal;display:inline-block}
+.outils-it-status.is-late{background:#fce7e4;color:#a43b32}
+.outils-it-catalog-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.outils-it-catalog-card{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:16px;min-width:0;padding:18px;border:1px solid #dce9e0;border-radius:18px;background:#fff;box-shadow:0 5px 18px #174b400a}
+.outils-it-catalog-card-info{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.outils-it-catalog-card-info>span:first-child{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:15px;font-weight:700;color:#174b40}
+.outils-it-catalog-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.outils-it-catalog-actions button{font-size:11px;padding:7px 9px;border-radius:9px;background:#edf5ef;color:#175a43}
+.outils-it-catalog-actions button.is-danger{background:#fbeae7;color:#a43b32}
+.outils-it-primary-button,.outils-it-open-button{background:#087b65;color:#fff}
+.outils-it-panel{border-radius:20px;box-shadow:0 6px 24px #174b400b}
+@media(max-width:700px){.outils-it-table,.outils-it-table tbody,.outils-it-table tr,.outils-it-table td{display:block;width:100%;box-sizing:border-box}.outils-it-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.outils-it-table tr{padding:12px;border:1px solid #dce9e0;border-radius:12px;margin-bottom:10px}.outils-it-table td{padding:5px;border:0;font-size:13px}}
