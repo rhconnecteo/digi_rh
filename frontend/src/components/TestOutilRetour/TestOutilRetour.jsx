@@ -26,6 +26,7 @@ async function requestJson(url, options = {}) {
 function TestOutilRetour() {
   const [collaborators, setCollaborators] = useState([])
   const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({matricule:'',fonction:'',rattachement:'',outil:'',ticket:''})
   const [selectedId, setSelectedId] = useState('')
   const [loading, setLoading] = useState(true)
   const [savingKey, setSavingKey] = useState('')
@@ -51,23 +52,18 @@ function TestOutilRetour() {
     void loadData()
   }, [loadData])
 
+  const normalize = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   const visibleCollaborators = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase('fr')
-    if (!query) return collaborators
-    return collaborators.filter((collaborator) => (
-      [
-        collaborator.matricule,
-        collaborator.nom,
-        collaborator.prenom,
-        collaborator.fonction,
-        collaborator.rattachement,
-        collaborator.pole,
-        collaborator.login,
-        collaborator.mail_connecteo,
-        ...collaborator.outils.map((outil) => outil.nom),
-      ].some((value) => String(value || '').toLocaleLowerCase('fr').includes(query))
-    ))
-  }, [collaborators, search])
+    const match = (value, query) => normalize(value).includes(normalize(query.trim()))
+    return collaborators.filter(c =>
+      match(displayName(c)+' '+(c.login||'')+' '+(c.mail_connecteo||''),search) &&
+      match(c.matricule,filters.matricule) &&
+      (!filters.fonction || c.fonction === filters.fonction) &&
+      (!filters.rattachement || c.rattachement === filters.rattachement) &&
+      ((!filters.outil && !filters.ticket) || c.outils.some(t =>
+        (!filters.outil || t.nom === filters.outil) && match(t.ticket,filters.ticket)))
+    )
+  }, [collaborators, search, filters])
 
   const selectedCollaborator = collaborators.find((item) => item.id === selectedId)
 
@@ -84,7 +80,7 @@ function TestOutilRetour() {
         method: 'PUT',
         body: JSON.stringify(feedback),
       })
-      if (await loadData(false)) setNotice('Le retour a été enregistré.')
+      if (await loadData(false)) setNotice('Le résultat de la vérification a été enregistré.')
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'L’enregistrement a échoué.')
     } finally {
@@ -96,8 +92,7 @@ function TestOutilRetour() {
     <main className="test-outil-page">
       <header className="test-outil-header">
         <div>
-          <p className="test-outil-eyebrow">Suivi des retours</p>
-          <h1>Test d’outil et retour</h1>
+          <h1>Vérification des outils IT</h1>
           <p>
             Le responsable indiqué dans la FPR, ainsi que RH et IT, peuvent signaler les problèmes
             rencontrés par les collaborateurs.
@@ -118,14 +113,19 @@ function TestOutilRetour() {
 
       <section className="test-outil-toolbar">
         <label>
-          Rechercher un collaborateur ou un outil
+          Nom, login ou adresse e-mail
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Matricule, nom, fonction, login, outil…"
+            placeholder="Rechercher un collaborateur…"
           />
         </label>
+        <div className="test-outil-filters">
+          {['matricule','ticket'].map(key=><label key={key}>{key==='ticket'?'Numéro de ticket':'Matricule'}<input value={filters[key]} onChange={e=>setFilters(p=>({...p,[key]:e.target.value}))} placeholder={key==='ticket'?'Rechercher un ticket':'Rechercher un matricule'}/></label>)}
+          {['fonction','rattachement','outil'].map(key=><label key={key}>{key==='fonction'?'Fonction':key==='rattachement'?'Rattachement':'Outil'}<select value={filters[key]} onChange={e=>setFilters(p=>({...p,[key]:e.target.value}))}><option value="">Tous</option>{[...new Set(collaborators.flatMap(c=>key==='outil'?c.outils.map(t=>t.nom):[c[key]]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).map(v=><option key={v}>{v}</option>)}</select></label>)}
+          <button type="button" onClick={()=>{setSearch('');setFilters({matricule:'',fonction:'',rattachement:'',outil:'',ticket:''})}}>Réinitialiser</button>
+        </div>
         <span>{visibleCollaborators.length} collaborateur(s)</span>
       </section>
 
@@ -164,7 +164,7 @@ function TestOutilRetour() {
                       type="button"
                       onClick={() => setSelectedId(collaborator.id)}
                     >
-                      Consulter / commenter
+                      Vérifier les outils
                     </button>
                   </td>
                 </tr>
@@ -329,7 +329,7 @@ function FeedbackEditor({ feedback, saving, onSave }) {
         />
       </label>
       <button className="test-outil-save" type="submit" disabled={saving}>
-        {saving ? 'Enregistrement…' : 'Enregistrer le retour'}
+        {saving ? 'Enregistrement…' : 'Enregistrer le résultat'}
       </button>
     </form>
   )
