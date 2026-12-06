@@ -271,3 +271,8 @@
 .photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register) .wp-form-brand,.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register) .wp-intro{margin-bottom:clamp(8px,1.5vh,16px)}
 .photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register)>input,.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register) .password-input-wrap{margin-bottom:clamp(8px,1.4vh,14px)}
 .photo-login-panel .welcome-entry-modal .wp-form input{background:rgba(250,252,247,.94);min-height:clamp(38px,6vh,48px)}
+
+/* Clear glass login panel: retain the visible lobby behind the form. */
+.photo-login-panel .welcome-entry-modal .wp-form{background:rgba(250,249,239,.25)!important;backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important;box-shadow:0 12px 32px rgba(20,45,35,.18);border:1px solid rgba(255,255,255,.65)}
+.photo-login-panel .welcome-entry-modal .wp-form input{background:rgba(250,252,247,.94)!important}
+.photo-login-panel .welcome-entry-modal .wp-form :is(h2,label,.wp-intro,.wp-mode-link){text-shadow:0 1px 5px rgba(255,255,255,.8)}
