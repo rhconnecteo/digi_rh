@@ -224,3 +224,15 @@
  box-shadow:inset 7px 7px 16px #ffffff70,inset -8px -8px 20px #b8c8b150,0 20px 40px #263d3540;
 }
 .photo-login-panel .wp-form input{background:rgba(245,248,240,.92)}
+
+.wp-mode-link{border:0;background:none;color:#075747;font:inherit;font-size:13px;font-weight:650;cursor:pointer;margin-top:14px;padding:6px;text-align:center}
+.wp-mode-link:hover{text-decoration:underline}
+.photo-login-panel .wp-register{padding:clamp(14px,3vh,30px) clamp(16px,2vw,30px);gap:0}
+.wp-register-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.wp-register-grid label{display:block;font-size:12px;margin-bottom:5px}
+.photo-login-panel .wp-register-grid input{min-height:38px;border-radius:13px;padding:0 10px}
+.photo-login-panel .wp-register h2{font-size:clamp(24px,4vh,38px)}
+.photo-login-panel .wp-register .wp-form-brand,.photo-login-panel .wp-register .wp-intro{margin-bottom:12px}
+.wp-preview-note{font-size:12px;color:#294a40;margin:12px 0}
+@media(max-width:760px){.wp-register-grid{grid-template-columns:1fr 1fr}.photo-login-panel .wp-register{max-height:calc(100dvh - 24px);overflow:auto}}
+@media(max-height:580px){.photo-login-panel .wp-register{max-height:calc(100dvh - 16px);overflow:auto}}
