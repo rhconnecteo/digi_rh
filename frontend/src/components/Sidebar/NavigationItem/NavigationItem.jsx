@@ -5,6 +5,8 @@ function NavigationItem({ item, isActive, onSelect, collapsed = false }) {
     <button
       className={`navigation-item${isActive ? ' active' : ''}`}
       type="button"
+      data-tone={item.tone}
+      title={item.label}
       onClick={() => onSelect(item.label)}
       aria-current={isActive ? 'page' : undefined}
       aria-label={collapsed ? item.label : undefined}
