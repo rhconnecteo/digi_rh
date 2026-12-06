@@ -296,3 +296,11 @@
     animation: none;
   }
 }
+
+/* Welcome+ — confort, lisibilité et petites résolutions */
+.main-content{background:radial-gradient(65% 55% at 80% 5%,rgba(71,178,170,.12),transparent 75%),#f4f8fa}
+.welcome-panel{width:min(720px,100%);padding:clamp(28px,5vw,58px);border-radius:24px;box-shadow:0 28px 65px -32px rgba(21,70,88,.25)}
+.welcome-panel h1{font-size:clamp(30px,4.5vw,56px)}
+.welcome-panel h1 strong{background-image:linear-gradient(110deg,#0c967f,#2674b9)}
+.welcome-description{color:#536e7e}
+@media(max-width:700px){.welcome-panel{padding:34px 22px}}
