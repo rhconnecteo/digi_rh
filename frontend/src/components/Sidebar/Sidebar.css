@@ -315,3 +315,16 @@
 .sidebar.collapsed .navigation-item.active{background:#e4f5eb}
 .sidebar .sidebar-footer{border-radius:16px;background:#ffffff0d;border-color:#ffffff20}
 @media(max-width:700px){.sidebar{width:100%;height:auto;padding:16px}.sidebar-bg{box-shadow:none}}
+
+/* Compact navigation */
+@media(min-width:701px){
+ .sidebar{--sb-width:clamp(190px,15vw,220px);--sb-width-collapsed:64px;padding:20px 10px 12px}
+ .sidebar.collapsed{padding-left:8px;padding-right:8px}
+ .sidebar .navigation-item{min-height:42px;gap:7px}
+ .sidebar.collapsed .navigation-item{min-height:46px;padding:4px}
+ .sidebar.collapsed .navigation-icon{width:36px;height:36px;flex-basis:36px}
+ .sidebar.collapsed .navigation-icon svg{width:20px;height:20px}
+ .sidebar-toggle{width:25px;height:25px;right:-12px;top:30px}
+ .sidebar-rule{margin:12px 5px}
+ .sidebar-brand .welcome-logo__word{font-size:22px}
+}
