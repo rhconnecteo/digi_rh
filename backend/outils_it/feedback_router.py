@@ -18,7 +18,7 @@ from outils_it.schemas import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/test-outils", tags=["Test d'outil et retour"])
-PRIVILEGED_ROLES = {"admin", "rh", "it"}
+PRIVILEGED_ROLES = {"admin", "rh", "it", "dirop"}
 
 FPR_LATERAL_JOIN = """
     LEFT JOIN LATERAL (
@@ -38,7 +38,7 @@ MANAGER_ACCESS_CONDITION = """
         SELECT COUNT(*)
         FROM utilisateurs AS candidates
         WHERE candidates.is_active = TRUE
-          AND LOWER(BTRIM(candidates.nom_prenom)) =
+          AND LOWER(BTRIM(candidates.matricule)) =
               LOWER(BTRIM(fpr.superieur_hierarchique))
     ) = 1
     AND EXISTS (
@@ -46,7 +46,9 @@ MANAGER_ACCESS_CONDITION = """
         FROM utilisateurs AS manager
         WHERE manager.id = %s
           AND manager.is_active = TRUE
-          AND LOWER(BTRIM(manager.nom_prenom)) =
+          AND manager.registration_status = 'approved'
+          AND NULLIF(BTRIM(manager.matricule), '') IS NOT NULL
+          AND LOWER(BTRIM(manager.matricule)) =
               LOWER(BTRIM(fpr.superieur_hierarchique))
     )
 """
@@ -107,7 +109,7 @@ def _notify_feedback(collaborateur_id: UUID, actor_id: int) -> None:
                 """
                 SELECT DISTINCT email FROM utilisateurs
                 WHERE is_active = TRUE AND registration_status = 'approved'
-                  AND LOWER(BTRIM(role)) IN ('it', 'informatique', 'rh', 'ressources humaines')
+                  AND LOWER(BTRIM(role)) IN ('it', 'informatique', 'rh', 'ressources humaines', 'dirop', 'direction operationnelle')
                   AND id <> %s AND email IS NOT NULL
                   AND email NOT LIKE '%%.invalid'
                 """, (actor_id,),
