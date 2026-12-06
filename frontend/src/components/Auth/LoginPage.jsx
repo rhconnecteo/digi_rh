@@ -176,7 +176,7 @@ function Login({ onLogin }) {
 
           <form className={`fpr-login-card${shakeClass}`} onSubmit={submit}>
             <div className="fpr-login-mobile-brand" style={{ '--i': 0 }}>
-              <img className="fpr-login-logo" src={RECRUTEO_LOGO_BASE64} alt="Recruteo" />
+              <BrandLogo />
             </div>
             <span className="fpr-login-eyebrow" style={{ '--i': 1 }}>Bienvenue dans votre espace</span>
             <h2 style={{ '--i': 2 }}>Connexion</h2>
