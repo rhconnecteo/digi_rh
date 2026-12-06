@@ -274,6 +274,9 @@ def ensure_auth_schema(database_url: str) -> None:
                 "FPR_ADMIN_USERNAME et FPR_ADMIN_PASSWORD doivent être définis ensemble."
             )
         if admin_username:
+            admin_matricule = os.getenv("FPR_ADMIN_MATRICULE", "").strip().upper()
+            if not admin_matricule:
+                raise RuntimeError("Définissez FPR_ADMIN_MATRICULE dans la configuration du backend.")
             if len(admin_password) < 12:
                 raise RuntimeError("FPR_ADMIN_PASSWORD doit contenir au moins 12 caractères.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{3,80}", admin_username):
@@ -288,9 +291,9 @@ def ensure_auth_schema(database_url: str) -> None:
             connection.execute(
                 """
                 INSERT INTO utilisateurs (
-                    nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash
+                    nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash, matricule
                 )
-                VALUES (%s, %s, %s, 'admin', %s)
+                VALUES (%s, %s, %s, 'admin', %s, %s)
                 ON CONFLICT (nom_utilisateur) DO NOTHING
                 """,
                 (
@@ -298,8 +301,10 @@ def ensure_auth_schema(database_url: str) -> None:
                     admin_email,
                     f"Administrateur FPR [{admin_username}]",
                     _hash_password(admin_password),
+                    admin_matricule,
                 ),
             )
+            connection.execute("UPDATE utilisateurs SET matricule = %s WHERE nom_utilisateur = %s AND role = 'admin' AND matricule IS NULL", (admin_matricule, admin_username))
             bootstrap_admin = connection.execute(
                 "SELECT role FROM utilisateurs WHERE nom_utilisateur = %s",
                 (admin_username,),
@@ -317,6 +322,7 @@ def ensure_auth_schema(database_url: str) -> None:
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    matricule: str = Field(min_length=1, max_length=80)
 
     username: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=1, max_length=128)
@@ -608,11 +614,11 @@ def login(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
                     email, role, pole, mot_de_passe_hash AS password_hash,
-                    is_active, session_version, photo_utilisateur, signature, registration_status
+                    is_active, session_version, photo_utilisateur, signature, registration_status, matricule
                 FROM utilisateurs
-                WHERE nom_utilisateur = %s
+                WHERE nom_utilisateur = %s AND UPPER(BTRIM(COALESCE(matricule, CASE WHEN registration_status = 'pending' THEN registration_matricule END))) = %s
                 """,
-                (payload.username,),
+                (payload.username, payload.matricule.upper()),
             ).fetchone()
     except psycopg.OperationalError as error:
         raise HTTPException(
@@ -623,7 +629,7 @@ def login(
     if user is None or not _verify_password(payload.password, user["password_hash"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Identifiant ou mot de passe invalide.",
+            detail="Matricule, nom d’utilisateur ou mot de passe incorrect.",
         )
     if not user["is_active"]:
         raise HTTPException(
@@ -673,7 +679,7 @@ def current_user(user: CurrentUser) -> dict[str, object]:
             profile = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
-                    email, role, is_active, photo_utilisateur, signature, pole
+                    email, role, is_active, photo_utilisateur, signature, pole, matricule
                 FROM utilisateurs
                 WHERE id = %s AND is_active = TRUE
                 """,
@@ -850,6 +856,8 @@ def update_user(
         if payload.is_active is not None or user["id"] == user_id:
             raise HTTPException(status_code=400, detail="Décision invalide.")
         updates.extend(["registration_status = %s", "is_active = %s", "session_version = session_version + 1"])
+        if payload.registration_status == "approved" and "matricule" not in payload.model_fields_set:
+            updates.append("matricule = COALESCE(matricule, UPPER(BTRIM(registration_matricule)))")
         values.extend([payload.registration_status, payload.registration_status == "approved"])
     if payload.is_active is not None:
         updates.append("is_active = %s")
