@@ -308,6 +308,7 @@ function DashboardRecrutement({
   error,
   onRetry,
 }) {
+  const [extraFilters, setExtraFilters] = useState({pole:'',fonction:'',contrat:'',echeance:'',statut:''})
   const [page, setPage] = useState(1)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -329,12 +330,17 @@ function DashboardRecrutement({
     [fprs, recruitmentByName],
   )
   const filteredRows = useMemo(
-    () => rows.filter(({ date_demande, nom_fpr }) =>
+    () => rows.filter(({ date_demande, nom_fpr, pole, fonction, statut, process }) =>
+      (!extraFilters.pole || pole === extraFilters.pole) &&
+      (!extraFilters.fonction || fonction === extraFilters.fonction) &&
+      (!extraFilters.contrat || statut === extraFilters.contrat) &&
+      (!extraFilters.echeance || getDeadlineLabel(process,today) === extraFilters.echeance) &&
+      (!extraFilters.statut || getRecruitmentStatus(process) === extraFilters.statut) &&
       (!selectedFprName || nom_fpr === selectedFprName) &&
       (!dateFrom || date_demande >= dateFrom) &&
       (!dateTo || date_demande <= dateTo),
     ),
-    [dateFrom, dateTo, rows, selectedFprName],
+    [dateFrom, dateTo, rows, selectedFprName, extraFilters, today],
   )
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / 10))
   const currentPage = Math.min(page, pageCount)
@@ -455,8 +461,10 @@ function DashboardRecrutement({
           <span>Date de demande — au</span>
           <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1) }} />
         </label>
-        {(selectedFprName || dateFrom || dateTo) && (
+        {[['pole','Pôle','pole'],['fonction','Fonction','fonction'],['contrat','Contrat / statut FPR','statut'],['echeance','Échéance',null],['statut','Statut recrutement',null]].map(([key,label,field]) => <label key={key}><span>{label}</span><select value={extraFilters[key]} onChange={event=>{setExtraFilters(prev=>({...prev,[key]:event.target.value}));setPage(1)}}><option value="">Tous</option>{[...new Set(rows.map(row=>field?row[field]:key==='echeance'?getDeadlineLabel(row.process,today):getRecruitmentStatus(row.process)).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'fr')).map(value=><option key={value} value={value}>{value}</option>)}</select></label>)}
+        {(selectedFprName || dateFrom || dateTo || Object.values(extraFilters).some(Boolean)) && (
           <button type="button" className="recruitment-clear-filter" onClick={() => {
+            setExtraFilters({pole:'',fonction:'',contrat:'',echeance:'',statut:''})
             setPage(1)
             setSelectedFprName('')
             setDateFrom('')
