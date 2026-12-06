@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage, readJsonResponse } from '../../api'
 import './TestOutilRetour.css'
 
-const feedbackStatuses = ['À tester', 'Fonctionne', 'Ne fonctionne pas']
+const feedbackStatuses = ['Fonctionne', 'Ne fonctionne pas']
 
 function displayName(collaborator) {
   return [collaborator.prenom, collaborator.nom].filter(Boolean).join(' ') || 'Nom indisponible'
@@ -308,7 +308,7 @@ function InfoField({ label, value }) {
 }
 
 function FeedbackEditor({ feedback, saving, onSave }) {
-  const [statut, setStatut] = useState(feedback?.statut || 'À tester')
+  const [statut, setStatut] = useState(feedbackStatuses.includes(feedback?.statut) ? feedback.statut : '')
   const [commentaire, setCommentaire] = useState(feedback?.commentaire || '')
 
   function submitFeedback(event) {
@@ -320,7 +320,8 @@ function FeedbackEditor({ feedback, saving, onSave }) {
     <form className="test-outil-feedback-form" onSubmit={submitFeedback}>
       <label>
         État
-        <select value={statut} onChange={(event) => setStatut(event.target.value)}>
+        <select required value={statut} onChange={(event) => setStatut(event.target.value)}>
+          <option value="" disabled>Sélectionner un état</option>
           {feedbackStatuses.map((status) => <option key={status}>{status}</option>)}
         </select>
       </label>
