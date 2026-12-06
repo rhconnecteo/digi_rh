@@ -9,6 +9,13 @@ const today = () => {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+function toolDeadline(value) {
+  if (!value) return ''
+  const d = new Date(value+'T00:00:00Z')
+  if (Number.isNaN(d.getTime())) return ''
+  for(let n=0;n<15;) {d.setUTCDate(d.getUTCDate()+1);if(d.getUTCDay()!==0 && d.getUTCDay()!==6)n++}
+  return d.toISOString().slice(0,10)
+}
 function formatDate(value) {
   if (!value) return '—'
   return new Intl.DateTimeFormat('fr-FR').format(new Date(`${value}T00:00:00`))
@@ -34,7 +41,7 @@ function makeDossierForm(collaborator) {
   return {
     collaboratorId: collaborator?.id || '',
     dateCreation: dossier?.date_creation || today(),
-    deadline: dossier?.date_deadline || '',
+    deadline: toolDeadline(collaborator?.date_embauche),
     skipTools: Boolean(dossier?.ne_pas_creer_outils),
     toolRows: (dossier?.outils || []).map((tool) => makeToolDraft(tool)),
   }
@@ -480,11 +487,11 @@ function OutilsIT() {
                   />
                 </label>
                 <label>
-                  Échéance
+                  Échéance (embauche + 15 jours ouvrables)
                   <input
                     type="date"
                     value={dossierForm.deadline}
-                    onChange={(event) => updateDossierForm({ deadline: event.target.value })}
+                    readOnly
                   />
                 </label>
               </div>
@@ -636,9 +643,9 @@ function OutilsIT() {
                     <th>Collaborateur</th>
                     <th>Fonction / pôle</th>
                     <th>Login</th>
-                    <th>Création</th>
+                    <th>Date d’embauche</th>
                     <th>Échéance</th>
-                    <th>Outils</th>
+                    <th>Outils terminés</th>
                     <th>État</th>
                     <th>Suivi</th>
                     <th />
@@ -651,15 +658,15 @@ function OutilsIT() {
                       <td>{displayName(item)}</td>
                       <td>{[item.fonction, item.pole].filter(Boolean).join(' · ') || '—'}</td>
                       <td>{item.login || '—'}</td>
-                      <td>{formatDate(item.dossier.date_creation)}</td>
+                      <td>{formatDate(item.date_embauche)}</td>
                       <td>{formatDate(item.dossier.date_deadline)}</td>
-                      <td>{item.dossier.outils.length}</td>
+                      <td>{item.dossier.outils.filter(tool=>tool.statut==='Terminé').length}/{item.dossier.outils.length}</td>
                       <td>
                         <span className={`outils-it-status ${item.dossier.etat === 'Terminé' ? 'is-done' : ''}`}>
                           {item.dossier.etat}
                         </span>
                       </td>
-                      <td>{item.dossier.statut_suivi}</td>
+                      <td><span className={`outils-it-status ${item.dossier.statut_suivi==='Respecté'?'is-done':item.dossier.statut_suivi==='Non respecté'?'is-late':''}`}>{item.dossier.statut_suivi}</span></td>
                       <td>
                         <button className="outils-it-link-button" type="button" onClick={() => openDossier(item)}>
                           Ouvrir
