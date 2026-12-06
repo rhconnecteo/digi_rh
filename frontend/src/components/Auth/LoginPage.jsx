@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { readJsonResponse } from '../../api'
 import BrandLogo from '../BrandLogo/BrandLogo'
 import PasswordInput from './PasswordInput'
@@ -41,6 +41,16 @@ export default function Login({ onLogin }) {
   const [isSubmitting,setIsSubmitting]=useState(false)
 
   const [shake,setShake]=useState(0)
+  const [ready,setReady]=useState(false)
+  const [videoFailed,setVideoFailed]=useState(false)
+  const videoRef=useRef(null)
+  useEffect(()=>{
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){setReady(true);return}
+    const timeout=window.setTimeout(()=>setReady(true),6500)
+    return ()=>window.clearTimeout(timeout)
+  },[])
+  function finishIntro(){setReady(true);videoRef.current?.pause()}
+
   async function submit(event) {
     event.preventDefault()
     setIsSubmitting(true)
@@ -63,15 +73,16 @@ export default function Login({ onLogin }) {
   }
 
 
-  return <main className="wp-login arrival-login">
+  return <main className={`wp-login arrival-login cinema-login ${ready ? "intro-ready" : ""} ${videoFailed ? "video-fallback" : ""}`}>
     <section className="arrival-scene" aria-label="Bienvenue">
-      <Arrival/>
+      {videoFailed ? <Arrival/> : <video ref={videoRef} className="cinema-video" src={import.meta.env.BASE_URL + 'media/welcome-intro.mp4'} autoPlay muted playsInline preload="auto" onEnded={finishIntro} onError={()=>{setVideoFailed(true);setReady(true)}} onTimeUpdate={e=>{if(e.currentTarget.currentTime>=3.8)setReady(true)}}/>}
+      {!ready && <button type="button" className="cinema-skip" onClick={finishIntro}>Passer l’introduction →</button>}
       <div className="arrival-caption"><h1>Tout commence <em>ici.</em></h1></div>
     </section>
     <section className="arrival-panel" aria-label="Connexion">
       <div className="arrival-reveal">
         <div className="arrival-open-case" aria-hidden="true"><div/><span/></div>
-      <form className={`wp-form ${shake ? (shake%2?'shake-a':'shake-b'):''}`} onSubmit={submit}>
+      <form onFocus={()=>setReady(true)} className={`wp-form ${shake ? (shake%2?'shake-a':'shake-b'):''}`} onSubmit={submit}>
         <div className="wp-form-brand"><BrandLogo/></div>
         <h2>Bienvenue.</h2>
         <p className="wp-intro">Connectez-vous pour continuer.</p>
