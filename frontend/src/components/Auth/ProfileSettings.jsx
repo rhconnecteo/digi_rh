@@ -80,8 +80,7 @@ function ProfileSettings({ user, onClose, onSaved, onLogout }) {
       >
         <header className="fpr-profile-heading">
           <div>
-            <span>Mon espace</span>
-            <h2 id="fpr-profile-title">Mon compte</h2>
+            <h2 id="fpr-profile-title">Mon <em>compte</em></h2>
             <p>Modifiez vos informations et vos éléments de signature.</p>
           </div>
           <button type="button" className="fpr-profile-close" onClick={onClose} aria-label="Fermer">
@@ -123,8 +122,9 @@ function ProfileSettings({ user, onClose, onSaved, onLogout }) {
               />
             </label>
             <label className="form-field">
-              <span>Photo de profil (PNG, JPEG ou WebP, 2 Mo maximum)</span>
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={loadPhoto} />
+              <span>Photo de profil</span>
+              <span className="profile-upload"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg><span><strong>{photo ? "Modifier la photo" : "Ajouter une photo"}</strong><small>PNG, JPEG ou WebP · 2 Mo maximum</small></span></span>
+              <input className="profile-file-input" type="file" aria-label="Ajouter ou modifier la photo de profil" accept="image/png,image/jpeg,image/webp" onChange={loadPhoto} />
             </label>
             {photo && (
               <button className="fpr-profile-remove-photo" type="button" onClick={() => setPhoto(null)}>
