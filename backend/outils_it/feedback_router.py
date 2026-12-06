@@ -3,7 +3,8 @@ import os
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from creation_fpr.notifications import send_application_notification, EmailConfigurationError, EmailDeliveryError
 from psycopg.rows import dict_row
 
 from auth import CurrentUser
@@ -96,6 +97,29 @@ def _ensure_feedback_access(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Ce collaborateur n’est pas accessible à votre compte.",
         )
+
+
+def _notify_feedback(collaborateur_id: UUID, actor_id: int) -> None:
+    try:
+        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+            recipients = connection.execute(
+                """
+                SELECT DISTINCT email FROM utilisateurs
+                WHERE is_active = TRUE AND registration_status = 'approved'
+                  AND LOWER(BTRIM(role)) IN ('it', 'informatique', 'rh', 'ressources humaines')
+                  AND id <> %s AND email IS NOT NULL
+                  AND email NOT LIKE '%%.invalid'
+                """, (actor_id,),
+            ).fetchall()
+        # Keep personal information and comments inside the authenticated application.
+        addresses = [r["email"] for r in recipients if r["email"]]
+        if addresses:
+            send_application_notification(
+                addresses, "Welcome+ — anomalie IT signalée",
+                "Un dysfonctionnement a été signalé. Consultez les notifications et la fiche de vérification dans Welcome+.",
+            )
+    except (psycopg.Error, HTTPException, EmailConfigurationError, EmailDeliveryError):
+        logger.exception("Impossible d'envoyer la notification de vérification IT.")
 
 
 @router.get("", response_model=list[CollaborateurRetourOutilsResponse])
@@ -211,6 +235,7 @@ def save_tool_feedback(
     outil_dossier_id: UUID,
     payload: RetourCommentaireRequest,
     user: CurrentUser,
+    background_tasks: BackgroundTasks,
 ) -> RetourCommentaireResponse:
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
@@ -258,6 +283,8 @@ def save_tool_feedback(
         raise
     except psycopg.Error as error:
         raise _database_error(error, "l’enregistrement du retour outil") from error
+    if payload.statut == 'Ne fonctionne pas':
+        background_tasks.add_task(_notify_feedback, collaborateur_id, int(user['id']))
     return RetourCommentaireResponse(**row)
 
 
@@ -269,6 +296,7 @@ def save_mail_feedback(
     collaborateur_id: UUID,
     payload: RetourCommentaireRequest,
     user: CurrentUser,
+    background_tasks: BackgroundTasks,
 ) -> RetourCommentaireResponse:
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
@@ -298,4 +326,6 @@ def save_mail_feedback(
         raise
     except psycopg.Error as error:
         raise _database_error(error, "l’enregistrement du retour e-mail") from error
+    if payload.statut == 'Ne fonctionne pas':
+        background_tasks.add_task(_notify_feedback, collaborateur_id, int(user['id']))
     return RetourCommentaireResponse(**row)
