@@ -7,11 +7,3 @@
  .sidebar.collapsed .brand-mark{display:flex}
  .sidebar.collapsed .brand-text{display:none}
 }
-
-
-.sidebar-brand{display:flex;align-items:center;min-height:52px;padding:0 5px}
-.brand-mark{display:none}
-.brand-text{min-width:0}
-.brand-caption{margin:5px 0 0 54px;color:#a6bbcf;font-size:11px;letter-spacing:.015em}
-.sidebar-brand .welcome-logo__word{font-size:26px}
-@media(min-width:701px){.sidebar.collapsed .brand-mark{display:flex}.sidebar.collapsed .brand-text{display:none}}
