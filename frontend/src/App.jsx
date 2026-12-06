@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Vision360 from './components/Vision360/Vision360'
 import Sidebar from './components/Sidebar/Sidebar'
 import WelcomePage from './components/WelcomePage/WelcomePage'
 import CreationFpr from './components/creation_fpr/creation_fpr'
@@ -19,12 +20,13 @@ const appItems = [
   'Collaborateur',
   'Création Outils',
   "Test d'outil et retour",
+  'Vision 360°',
 ]
 const ACTIVE_ITEM_KEY = 'welcome-plus-active-item'
 
 function getAllowedAppItems(role) {
   if (role === 'collaborateur') return ['Collaborateur']
-  if (role === 'it') return ['Création Outils', "Test d'outil et retour"]
+  if (role === 'it') return ['Création Outils', "Test d'outil et retour", 'Vision 360°']
   const items = role === 'rh'
     ? appItems
     : appItems.filter((item) => item !== 'Collaborateur')
@@ -228,6 +230,8 @@ function App() {
           user={user}
           pendingTaskRequest={pendingCollaboratorTaskRequest}
         />
+      ) : visibleActiveItem === 'Vision 360°' ? (
+        <Vision360 />
       ) : visibleActiveItem === 'Création Outils' ? (
         <OutilsIT />
       ) : visibleActiveItem === "Test d'outil et retour" ? (
