@@ -12,6 +12,21 @@ export default function Login({onLogin}) {
   const [error,setError]=useState('')
   const [isSubmitting,setIsSubmitting]=useState(false)
   const [shake,setShake]=useState(0)
+  const [notice,setNotice]=useState('')
+  async function registerAccount(event) {
+    event.preventDefault()
+    const data=new FormData(event.currentTarget)
+    setError('');setNotice('')
+    if(data.get('password')!==data.get('confirmation')) {setError('Les mots de passe ne correspondent pas.');return}
+    setIsSubmitting(true)
+    try {
+      const payload=Object.fromEntries(data);delete payload.confirmation
+      const response=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      const result=await readJsonResponse(response)
+      if(!response.ok) throw new Error(typeof result.detail==='string'?result.detail:'Vérifiez les informations saisies.')
+      setNotice(result.message);setRegister(false);setPassword('')
+    } catch(e){setError(e.message)} finally {setIsSubmitting(false)}
+  }
   async function submit(event) {
     event.preventDefault()
     setIsSubmitting(true)
@@ -38,32 +53,32 @@ export default function Login({onLogin}) {
   return <main className="wp-login photo-login">
     <div className="photo-login-scene" aria-hidden="true" style={{backgroundImage: 'url("'+import.meta.env.BASE_URL+'media/welcome-lobby.webp")'}}/>
     <section className="photo-login-panel" aria-label={register?"Inscription":"Connexion"}>
-      {register ? <form className="wp-form wp-register" onSubmit={e=>e.preventDefault()}>
+      {register ? <form className="wp-form wp-register" onSubmit={registerAccount}>
         <div className="wp-form-brand"><BrandLogo/></div>
         <h2>Créer un compte</h2><p className="wp-intro">Votre accès sera soumis à validation.</p>
         <div className="wp-register-grid">
-          <div><label htmlFor="reg-id">Matricule</label><input id="reg-id" placeholder="CNXXXXX" required/></div>
-          <div><label htmlFor="reg-name">Nom et prénoms</label><input id="reg-name" autoComplete="name" required/></div>
-          <div><label htmlFor="reg-email">E-mail professionnel</label><input id="reg-email" type="email" autoComplete="email" required/></div>
-          <div><label htmlFor="reg-user">Identifiant</label><input id="reg-user" autoComplete="username" required/></div>
-          <div><label htmlFor="reg-pass">Mot de passe</label><input id="reg-pass" type="password" autoComplete="new-password" required/></div>
-          <div><label htmlFor="reg-confirm">Confirmation</label><input id="reg-confirm" type="password" autoComplete="new-password" required/></div>
+          <div><label htmlFor="reg-id">Matricule</label><input id="reg-id" name="matricule" placeholder="CNXXXXX" required/></div>
+          <div><label htmlFor="reg-name">Nom et prénoms</label><input id="reg-name" name="display_name" autoComplete="name" required/></div>
+          <div><label htmlFor="reg-email">E-mail professionnel</label><input id="reg-email" name="email" type="email" autoComplete="email" required/></div>
+          <div><label htmlFor="reg-user">Identifiant</label><input id="reg-user" name="username" autoComplete="username" required/></div>
+          <div><label htmlFor="reg-pass">Mot de passe</label><input id="reg-pass" name="password" minLength={12} maxLength={128} type="password" autoComplete="new-password" required/></div>
+          <div><label htmlFor="reg-confirm">Confirmation</label><input id="reg-confirm" name="confirmation" minLength={12} maxLength={128} type="password" autoComplete="new-password" required/></div>
         </div>
-        <p className="wp-preview-note">Aperçu : inscription non activée pour le moment.</p>
-        <button className="wp-submit" type="submit" disabled>Envoyer ma demande</button>
-        <button className="wp-mode-link" type="button" onClick={()=>setRegister(false)}>Déjà un compte ? Se connecter</button>
+        {error && <p className="wp-error" role="alert">{error}</p>}
+        <button className="wp-submit" type="submit" disabled={isSubmitting}>Envoyer ma demande</button>
+        <button className="wp-mode-link" type="button" onClick={()=>{setError("");setRegister(false)}}>Déjà un compte ? Se connecter</button>
       </form> :
       <form className={`wp-form ${shake ? (shake%2?'shake-a':'shake-b'):''}`} onSubmit={submit}>
         <div className="wp-form-brand"><BrandLogo/></div>
         <h2>Bienvenue.</h2>
-        <p className="wp-intro">Connectez-vous pour continuer.</p>
+        <p className="wp-intro">Connectez-vous pour continuer.</p>{notice && <p className="wp-notice" role="status">{notice}</p>}
         <label htmlFor="wp-user">Nom d’utilisateur</label>
         <input id="wp-user" value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" required placeholder="Votre identifiant"/>
         <label htmlFor="wp-password">Mot de passe</label>
         <PasswordInput id="wp-password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/>
         {error && <p className="wp-error" role="alert">{error}</p>}
         <button className="wp-submit" type="submit" disabled={isSubmitting}>{isSubmitting?'Connexion…':'Se connecter'}<span aria-hidden="true">↗</span></button>
-        <button className="wp-mode-link" type="button" onClick={()=>setRegister(true)}>Pas encore de compte ? Créer un compte</button>
+        <button className="wp-mode-link" type="button" onClick={()=>{setError("");setNotice("");setRegister(true)}}>Pas encore de compte ? Créer un compte</button>
       </form>}
     </section>
   </main>
