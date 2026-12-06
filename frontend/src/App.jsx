@@ -47,6 +47,7 @@ function App() {
   })
   const [user, setUser] = useState(null)
   const [sessionError, setSessionError] = useState('')
+  const [adminRequest,setAdminRequest]=useState(0)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
   const [feedbackCollaboratorId,setFeedbackCollaboratorId]=useState("")
@@ -108,6 +109,7 @@ function App() {
   }
 
   function openPendingTask(taskRequest) {
+    if(taskRequest.destination==="administration"&&user.role==="admin"){setAdminRequest(n=>n+1);setIsProfileOpen(true);return}
     if(taskRequest.destination==="it-feedback"){setFeedbackCollaboratorId(taskRequest.collaboratorId);setActiveItem("Test d\u0027outil et retour");return}
     if (taskRequest.destination === 'collaborator') {
       setPendingFprTaskRequest(null)
@@ -208,9 +210,11 @@ function App() {
       />
       {isProfileOpen && (
         <ProfileSettings
+          key={adminRequest}
+          initialAdministration={adminRequest>0}
           user={user}
           onLogout={logout}
-          onClose={() => setIsProfileOpen(false)}
+          onClose={() => {setIsProfileOpen(false);setAdminRequest(0)}}
           onSaved={(updatedUser) => {
             setUser(updatedUser)
             setIsProfileOpen(false)
