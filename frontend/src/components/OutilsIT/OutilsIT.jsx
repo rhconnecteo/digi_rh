@@ -333,9 +333,9 @@ function OutilsIT() {
     <main className="outils-it-page">
       <header className="outils-it-header">
         <div>
-          <h1>Création des outils</h1>
+          <h1>Gestion des accès et outils IT</h1>
           <p className="outils-it-subtitle">
-            Gérez les accès, tickets et échéances à partir des informations collaborateur existantes.
+            Attribuez les outils, suivez les tickets et contrôlez les délais de création.
           </p>
         </div>
         <button className="outils-it-refresh" type="button" onClick={loadData} disabled={loading}>
@@ -419,10 +419,10 @@ function OutilsIT() {
                       <td>
                         {item.dossier ? (
                           <span className={`outils-it-status ${item.dossier?.etat === 'Terminé' ? 'is-done' : ''}`}>
-                            {item.dossier?.etat || "À démarrer"}
+                            {item.dossier?.etat || "En attente d’attribution"}
                           </span>
                         ) : (
-                          <span className="outils-it-status is-new">À créer</span>
+                          <span className="outils-it-status is-new">Dossier à initialiser</span>
                         )}
                       </td>
                       <td>
@@ -631,11 +631,11 @@ function OutilsIT() {
       ) : activeTab === 'dashboard' ? (
         <section className="outils-it-dashboard">
           <div className="outils-it-metrics">
-            <MetricCard label="Collaborateurs" value={metrics.total} />
-            <MetricCard label="En cours" value={metrics.people[1]} />
-            <MetricCard label="Terminés" value={metrics.people[0]} />
-            <MetricCard label="En retard" value={metrics.people[2]} isWarning />
-            <MetricCard label="À démarrer" value={metrics.people[3]} />
+            <MetricCard label="Collaborateurs concernés" value={metrics.total} />
+            <MetricCard label="Création en cours" value={metrics.people[1]} />
+            <MetricCard label="Dossiers finalisés" value={metrics.people[0]} />
+            <MetricCard label="Délai dépassé" value={metrics.people[2]} isWarning />
+            <MetricCard label="En attente d’attribution" value={metrics.people[3]} />
           </div>
           <ITCharts metrics={metrics} />
           <div className="outils-it-panel">
@@ -654,8 +654,8 @@ function OutilsIT() {
                     <th>Fonction / pôle</th>
                     <th>Login</th>
                     <th>Date d’embauche</th>
-                    <th>Échéance</th>
-                    <th>Outils terminés</th>
+                    <th>Date limite</th>
+                    <th>Outils créés</th>
                     <th>État</th>
                     <th>Suivi</th>
                     <th />
@@ -895,15 +895,16 @@ function MetricCard({ label, value, isWarning = false }) {
 }
 
 const IT_COLORS = ['#168b70','#e5ae43','#d75b58','#a0aeb9']
-const IT_LABELS = ['Terminés','En cours','En retard','À démarrer']
+const IT_LABELS = ['Finalisés','En cours','Délai dépassé','Non démarrés']
 function ITDistribution({title,values,donut=false}) {
+  const labels = donut ? IT_LABELS : ["Dossiers finalisés","Création en cours","Délai dépassé","En attente d’attribution"]
   const total = values.reduce((a,b)=>a+b,0)
   let offset = 0
   const stops = values.map((v,i)=>{const start=offset;offset+=total?v/total*100:0;return IT_COLORS[i]+' '+start+'% '+offset+'%'})
-  return <article className="it-chart-card"><h3>{title}</h3><div className="it-distribution"><div className={'it-pie '+(donut?'it-donut':'')} role="img" aria-label={IT_LABELS.map((l,i)=>l+': '+values[i]).join(', ')} style={{background:total?'conic-gradient('+stops.join(',')+')':'#e7eeeb'}}>{donut&&<div><strong>{total}</strong><small>Outils attribués</small></div>}</div><div className="it-legend">{values.map((v,i)=><div key={i}><i style={{background:IT_COLORS[i]}}/><span>{IT_LABELS[i]}</span><b>{v}</b><small>{total?Math.round(v/total*100):0}%</small></div>)}</div></div></article>
+  return <article className="it-chart-card"><h3>{title}</h3><div className="it-distribution"><div className={'it-pie '+(donut?'it-donut':'')} role="img" aria-label={labels.map((l,i)=>l+': '+values[i]).join(', ')} style={{background:total?'conic-gradient('+stops.join(',')+')':'#e7eeeb'}}>{donut&&<div><strong>{total}</strong><small>Outils attribués</small></div>}</div><div className="it-legend">{values.map((v,i)=><div key={i}><i style={{background:IT_COLORS[i]}}/><span>{labels[i]}</span><b>{v}</b><small>{total?Math.round(v/total*100):0}%</small></div>)}</div></div></article>
 }
 function ITCharts({metrics}) {
   const max = Math.max(1,...metrics.months.flatMap(([,m])=>[m.people,m.tools]))
-  return <div className="it-charts"><article className="it-chart-card it-monthly"><h3>Évolution mensuelle des besoins IT</h3><p>Par mois d’embauche · outils attribués</p><div className="it-bar-key"><span>● Collaborateurs</span><span>● Outils à créer (attribués)</span></div><div className="it-bars">{metrics.months.map(([month,m])=><div className="it-month" key={month}><div className="it-bar-pair">{[m.people,m.tools].map((v,i)=><div key={i} className={'it-bar it-bar-'+i} style={{height:(v/max*100)+'%'}} title={String(v)}><b>{v}</b></div>)}</div><small>{month}</small></div>)}</div>{!metrics.months.length&&<p>Aucune donnée disponible.</p>}</article><ITDistribution title="Statut des outils" values={metrics.tools} donut/><ITDistribution title="Statut des collaborateurs" values={metrics.people}/></div>
+  return <div className="it-charts"><article className="it-chart-card it-monthly"><h3>Évolution mensuelle des besoins IT</h3><p>Par mois d’embauche · outils attribués</p><div className="it-bar-key"><span>● Collaborateurs</span><span>● Outils à créer (attribués)</span></div><div className="it-bars">{metrics.months.map(([month,m])=><div className="it-month" key={month}><div className="it-bar-pair">{[m.people,m.tools].map((v,i)=><div key={i} className={'it-bar it-bar-'+i} style={{height:(v/max*100)+'%'}} title={String(v)}><b>{v}</b></div>)}</div><small>{month}</small></div>)}</div>{!metrics.months.length&&<p>Aucune donnée disponible.</p>}</article><ITDistribution title="Statut des outils" values={metrics.tools} donut/><ITDistribution title="Avancement des dossiers collaborateurs" values={metrics.people}/></div>
 }
 export default OutilsIT
