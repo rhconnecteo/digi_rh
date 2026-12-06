@@ -74,6 +74,7 @@ function PoleSelector({ selectedPoles, onChange, username, compact = false }) {
 function UserAdministration({ onClose }) {
   const [users, setUsers] = useState([])
   const [form, setForm] = useState({
+    matricule: '',
     username: '',
     email: '',
     display_name: '',
@@ -82,6 +83,7 @@ function UserAdministration({ onClose }) {
     password: '',
   })
   const [functionForm, setFunctionForm] = useState(emptyFunctionForm)
+  const [matriculeEdits, setMatriculeEdits] = useState({})
   const [passwordEdits, setPasswordEdits] = useState({})
   const [poleEdits, setPoleEdits] = useState({})
   const [error, setError] = useState('')
@@ -133,7 +135,7 @@ function UserAdministration({ onClose }) {
         throw new Error(getApiErrorMessage(result.detail, 'La création du compte a échoué.'))
       }
       setUsers((current) => [...current, result].sort((a, b) => a.role.localeCompare(b.role)))
-      setForm({ username: '', email: '', display_name: '', role: 'demandeur', poles: [], password: '' })
+      setForm({ matricule: '', username: '', email: '', display_name: '', role: 'demandeur', poles: [], password: '' })
       playSuccessSound()
       setNotice(`Le compte ${result.username} a été créé.`)
     } catch (saveError) {
@@ -254,7 +256,7 @@ function UserAdministration({ onClose }) {
         <h3>Créer un compte</h3>
         <div className="creation-fpr-fields">
           <label className="form-field">
-            <span>Nom d’utilisateur</span>
+            <span>Matricule</span><input value={form.matricule} maxLength={80} required onChange={e=>setForm(p=>({...p,matricule:e.target.value.toUpperCase()}))}/></label><label className="form-field"><span>Nom d’utilisateur</span>
             <input
               value={form.username}
               onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))}
@@ -384,11 +386,11 @@ function UserAdministration({ onClose }) {
       <div className="fpr-users-table-wrap">
         <table className="fpr-table">
           <thead>
-            <tr><th>Utilisateur</th><th>Rôle</th><th>Pôles autorisés</th><th>État</th><th>Gestion</th></tr>
+            <tr><th>Utilisateur</th><th>Matricule</th><th>Rôle</th><th>Pôles autorisés</th><th>État</th><th>Gestion</th></tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td className="fpr-table-message" colSpan="5">Chargement des comptes…</td></tr>
+              <tr><td className="fpr-table-message" colSpan="6">Chargement des comptes…</td></tr>
             ) : users.length ? users.map((account) => (
               <tr key={account.id}>
                 <td>
@@ -396,7 +398,7 @@ function UserAdministration({ onClose }) {
                   <span className="fpr-secondary-cell">{account.username}</span>
                   <span className="fpr-secondary-cell">{account.email}</span>{account.registration_matricule && <span className="fpr-secondary-cell">{account.registration_matricule}</span>}
                 </td>
-                <td>{roleOptions.find(([value]) => value === account.role)?.[1] || 'Administrateur'}</td>
+                <td><input aria-label={`Matricule de ${account.username}`} maxLength={80} value={matriculeEdits[account.id] ?? account.matricule ?? account.registration_matricule ?? ''} onChange={e=>setMatriculeEdits(p=>({...p,[account.id]:e.target.value.toUpperCase()}))}/><button type="button" disabled={updatingUserId !== null || deletingUserId !== null} onClick={()=>updateUser(account.id,{matricule:matriculeEdits[account.id] ?? account.matricule ?? account.registration_matricule ?? null})}>Enregistrer</button></td><td>{roleOptions.find(([value]) => value === account.role)?.[1] || 'Administrateur'}</td>
                 <td>
                   {roleRequiresPoles(account.role) && account.role !== 'admin' ? (
                     <div className="fpr-user-poles">
@@ -480,7 +482,7 @@ function UserAdministration({ onClose }) {
                 </td>
               </tr>
             )) : (
-              <tr><td className="fpr-table-message" colSpan="5">Aucun compte disponible.</td></tr>
+              <tr><td className="fpr-table-message" colSpan="6">Aucun compte disponible.</td></tr>
             )}
           </tbody>
         </table>
