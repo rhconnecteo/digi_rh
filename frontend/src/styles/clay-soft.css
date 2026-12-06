@@ -74,3 +74,21 @@ button,input,select,textarea{font-family:var(--font-body)!important}
  .app-shell>main>:is(.outils-it-tabs,.workspace-section-nav),.app-shell .recruitment-view-nav{position:sticky;top:100px;z-index:7;background:var(--bg);padding-block:8px}
  .app-shell .test-outil-toolbar{position:sticky;top:100px;z-index:7}
 }
+
+/* Identification: completion state takes precedence over selection. */
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab).section-complete,
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab).section-complete.active{
+ background:var(--mint-card)!important;color:var(--mint-ink)!important;
+}
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab).section-incomplete,
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab).section-incomplete.active{
+ background:var(--butter)!important;color:var(--butter-ink)!important;
+}
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab).section-optional,
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab).section-optional.active{
+ background:var(--surface)!important;color:var(--ink-soft)!important;
+}
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab):is(.section-complete,.section-incomplete,.section-optional) :is(small,svg,span){color:inherit!important}
+.app-shell :is(.collaborator-tab,.collaborator-detail-tab):is(.section-complete,.section-incomplete,.section-optional).active{
+ box-shadow:inset 0 0 0 2px currentColor,var(--clay)!important;
+}
