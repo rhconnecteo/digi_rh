@@ -7,6 +7,9 @@ import './PasswordInput.css'
 
 export default function Login({onLogin}) {
   const [register,setRegister]=useState(false)
+  const [opened,setOpened]=useState(false)
+  function openForm(mode){setError('');setNotice('');setRegister(mode);setOpened(true)}
+  function closeForm(){if(isSubmitting)return;setOpened(false);setPassword('');setError('')}
   const [username,setUsername]=useState('')
   const [password,setPassword]=useState('')
   const [error,setError]=useState('')
@@ -51,8 +54,9 @@ export default function Login({onLogin}) {
 
 
   return <main className="wp-login photo-login">
-    <div className="photo-login-scene" aria-hidden="true" style={{backgroundImage: 'url("'+import.meta.env.BASE_URL+'media/welcome-lobby.webp")'}}/>
-    <section className="photo-login-panel" aria-label={register?"Inscription":"Connexion"}>
+    <div className="photo-login-scene" aria-hidden="true" style={{backgroundImage: 'url("'+import.meta.env.BASE_URL+'media/welcome-lobby-wide.webp")'}}/>
+    <section className="photo-login-panel welcome-entry-panel" aria-label={register?"Inscription":"Connexion"}>
+      {!opened ? <div className="welcome-entry"><div className="welcome-entry-brand"><BrandLogo light/></div><p>Votre espace collaboratif d’entreprise</p><button type="button" className="welcome-entry-primary" onClick={()=>openForm(false)}>Se connecter <span aria-hidden="true">›</span></button><button type="button" className="welcome-entry-secondary" onClick={()=>openForm(true)}>Créer un compte <span aria-hidden="true">›</span></button></div> : <div className="welcome-entry-modal" onKeyDown={e=>{if(e.key==="Escape")closeForm()}}><button type="button" className="welcome-entry-close" aria-label="Fermer" disabled={isSubmitting} onClick={closeForm}>×</button>
       {register ? <form className="wp-form wp-register" onSubmit={registerAccount}>
         <div className="wp-form-brand"><BrandLogo/></div>
         <h2>Créer un compte</h2><p className="wp-intro">Votre accès sera soumis à validation.</p>
@@ -79,7 +83,7 @@ export default function Login({onLogin}) {
         {error && <p className="wp-error" role="alert">{error}</p>}
         <button className="wp-submit" type="submit" disabled={isSubmitting}>{isSubmitting?'Connexion…':'Se connecter'}<span aria-hidden="true">↗</span></button>
         <button className="wp-mode-link" type="button" onClick={()=>{setError("");setNotice("");setRegister(true)}}>Pas encore de compte ? Créer un compte</button>
-      </form>}
+      </form>}</div>}
     </section>
   </main>
 }
