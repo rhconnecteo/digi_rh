@@ -433,3 +433,5 @@
     grid-template-columns: 1fr;
   }
 }
+
+.test-outil-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.test-outil-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;flex:1 1 650px;align-items:end}.test-outil-filters label{min-width:0;display:grid;gap:6px}.test-outil-filters input,.test-outil-filters select{width:100%;min-width:0;box-sizing:border-box;border:1px solid #dce8e3;border-radius:9px;padding:9px;background:white;color:#173e35;font:inherit}.test-outil-filters button{border:0;border-radius:9px;padding:10px;background:#e6f3ed;color:#17644f;cursor:pointer}

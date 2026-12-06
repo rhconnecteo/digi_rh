@@ -107,3 +107,22 @@
   color: #35566d;
   font-size: 14px;
 }
+
+
+/* Design tokens partagés — Welcome+ */
+:root{--welcome-primary:#108b81;--welcome-primary-dark:#0e665e;--welcome-ink:#17364b;--welcome-surface:#fff;--welcome-border:#dce8ed;--welcome-muted:#5c7181}
+.app-shell{background:#f4f8fa;color:var(--welcome-ink)}
+.workspace-section-nav{border-radius:14px;border-color:var(--welcome-border);box-shadow:0 4px 20px rgba(26,65,87,.04)}
+.workspace-section-tab{font-size:12px;min-height:40px}
+.workspace-section-tab.active{color:#0d7168;background:#e6f7f2}
+@media(max-width:700px){.workspace-section-tab{flex:0 0 auto;padding:0 12px}.workspace-section-nav{justify-content:flex-start}}
+
+/* Compact desktop workspace; browser zoom remains unchanged. */
+@media(min-width:701px){
+ .app-shell{zoom:.9;min-height:calc(100svh / .9)}
+ .app-shell .sidebar{height:calc(100svh / .9)}
+ .app-shell .workspace-sticky-header{margin-bottom:15px}
+}
+
+@media(min-width:701px){#root > .app-shell{zoom:0.9!important;width:100%;min-height:calc(100svh / .9)}#root > .app-shell > main{flex:1 1 0;min-width:0}#root > .app-shell > .sidebar{--sb-width:190px;--sb-width-collapsed:60px} .app-shell [class$="-eyebrow"],.app-shell .brand-caption{display:none!important}}
+.app-shell [class$="-eyebrow"],.app-shell .brand-caption{display:none!important}

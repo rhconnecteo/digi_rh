@@ -291,3 +291,40 @@
     animation: none;
   }
 }
+
+/* Welcome+ — dimensions cohérentes et accès clavier. */
+.sidebar{--sb-width:clamp(230px,19vw,290px);--sb-width-collapsed:76px;--sb-accent:#7bf1d6;--sb-accent-strong:#39c5ad;padding-top:24px}
+.sidebar-bg{background:radial-gradient(120% 58% at 0 0,rgba(38,191,166,.16),transparent 58%),linear-gradient(170deg,#103b50,#092638 65%,#081c2e)}
+.sidebar-toggle:focus-visible,.sidebar .navigation-item:focus-visible{outline:3px solid #b0f8e8;outline-offset:3px}
+.sidebar-scroll{scrollbar-color:rgba(125,224,200,.45) transparent}
+@media(max-width:700px){.sidebar{width:100%;height:auto;position:relative;padding:18px 16px 14px}}
+
+/* Welcome+ navigation — restrained emerald shell */
+.sidebar{--sb-width:clamp(220px,18vw,264px);--sb-width-collapsed:72px;--sb-text:#f0f8f4;--sb-text-muted:#b1c9bf;--sb-accent:#a7f0d3;padding:24px 14px 16px}
+.sidebar-bg{background:linear-gradient(165deg,#174b40,#10382f 55%,#092a24);border-right:0;box-shadow:8px 0 30px #123e3514}
+.sidebar-glow,.sidebar-grid,.sidebar-orbit{display:none}
+.sidebar-rule{background:#ffffff20;margin:18px 6px}
+.sidebar-toggle{background:#174b40;color:#d5f5e6;border:1px solid #ffffff45}
+.sidebar .navigation-item{border:0;border-radius:12px;color:#c9ded5;min-height:46px;font-size:13px}
+.sidebar .navigation-item:hover{background:#ffffff12;transform:none;color:white}
+.sidebar .navigation-item.active{background:#e4f5eb;color:#123e35}
+.sidebar .navigation-item::before{display:none}
+.sidebar .navigation-icon{background:transparent;border:0;color:inherit;box-shadow:none}
+.sidebar .navigation-item.active .navigation-icon{background:#c7e9d7;color:#175a43;box-shadow:none}
+.sidebar .navigation-arrow{color:inherit}
+.sidebar.collapsed .navigation-item.active{background:#e4f5eb}
+.sidebar .sidebar-footer{border-radius:16px;background:#ffffff0d;border-color:#ffffff20}
+@media(max-width:700px){.sidebar{width:100%;height:auto;padding:16px}.sidebar-bg{box-shadow:none}}
+
+/* Compact navigation */
+@media(min-width:701px){
+ .sidebar{--sb-width:clamp(190px,15vw,220px);--sb-width-collapsed:64px;padding:20px 10px 12px}
+ .sidebar.collapsed{padding-left:8px;padding-right:8px}
+ .sidebar .navigation-item{min-height:42px;gap:7px}
+ .sidebar.collapsed .navigation-item{min-height:46px;padding:4px}
+ .sidebar.collapsed .navigation-icon{width:36px;height:36px;flex-basis:36px}
+ .sidebar.collapsed .navigation-icon svg{width:20px;height:20px}
+ .sidebar-toggle{width:25px;height:25px;right:-12px;top:30px}
+ .sidebar-rule{margin:12px 5px}
+ .sidebar-brand .welcome-logo__word{font-size:22px}
+}

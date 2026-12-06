@@ -9,6 +9,13 @@ const today = () => {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+function toolDeadline(value) {
+  if (!value) return ''
+  const d = new Date(value+'T00:00:00Z')
+  if (Number.isNaN(d.getTime())) return ''
+  for(let n=0;n<15;) {d.setUTCDate(d.getUTCDate()+1);if(d.getUTCDay()!==0 && d.getUTCDay()!==6)n++}
+  return d.toISOString().slice(0,10)
+}
 function formatDate(value) {
   if (!value) return '—'
   return new Intl.DateTimeFormat('fr-FR').format(new Date(`${value}T00:00:00`))
@@ -34,7 +41,7 @@ function makeDossierForm(collaborator) {
   return {
     collaboratorId: collaborator?.id || '',
     dateCreation: dossier?.date_creation || today(),
-    deadline: dossier?.date_deadline || '',
+    deadline: toolDeadline(collaborator?.date_embauche),
     skipTools: Boolean(dossier?.ne_pas_creer_outils),
     toolRows: (dossier?.outils || []).map((tool) => makeToolDraft(tool)),
   }
@@ -124,12 +131,21 @@ function OutilsIT() {
     [collaborators],
   )
 
-  const metrics = useMemo(() => ({
-    total: dossiers.length,
-    ongoing: dossiers.filter((item) => item.dossier.etat === 'En cours').length,
-    completed: dossiers.filter((item) => item.dossier.etat === 'Terminé').length,
-    overdue: dossiers.filter((item) => item.dossier.statut_suivi === 'Non respecté').length,
-  }), [dossiers])
+  const metrics = useMemo(() => {
+    const people = [0,0,0,0], tools = [0,0,0,0], months = {}
+    for (const item of collaborators) {
+      const rows = item.dossier?.outils || []
+      const deadline = toolDeadline(item.date_embauche)
+      const late = Boolean(deadline && deadline < today())
+      const completed = item.dossier?.ne_pas_creer_outils || (rows.length > 0 && rows.every(t => t.statut === 'Terminé'))
+      people[completed ? 0 : late ? 2 : rows.length ? 1 : 3]++
+      for (const t of rows) tools[t.statut === 'Terminé' ? 0 : late ? 2 : t.date_debut ? 1 : 3]++
+      const month = item.date_embauche?.slice(0,7) || 'Sans date'
+      const m = months[month] ||= {people:0,tools:0}
+      m.people++; m.tools += rows.length
+    }
+    return {people,tools,months:Object.entries(months).sort(([a],[b])=>a.localeCompare(b)),total:collaborators.length}
+  }, [collaborators])
 
   function updateToolRow(key, field, value) {
     const updatedRows = dossierForm.toolRows.map((row) => {
@@ -317,10 +333,9 @@ function OutilsIT() {
     <main className="outils-it-page">
       <header className="outils-it-header">
         <div>
-          <p className="outils-it-eyebrow">Espace informatique</p>
-          <h1>Création des outils</h1>
+          <h1>Gestion des accès et outils IT</h1>
           <p className="outils-it-subtitle">
-            Gérez les accès, tickets et échéances à partir des informations collaborateur existantes.
+            Attribuez les outils, suivez les tickets et contrôlez les délais de création.
           </p>
         </div>
         <button className="outils-it-refresh" type="button" onClick={loadData} disabled={loading}>
@@ -403,11 +418,11 @@ function OutilsIT() {
                       <td>{item.mail_cnto || '—'}</td>
                       <td>
                         {item.dossier ? (
-                          <span className={`outils-it-status ${item.dossier.etat === 'Terminé' ? 'is-done' : ''}`}>
-                            {item.dossier.etat}
+                          <span className={`outils-it-status ${item.dossier?.etat === 'Terminé' ? 'is-done' : ''}`}>
+                            {item.dossier?.etat || "En attente d’attribution"}
                           </span>
                         ) : (
-                          <span className="outils-it-status is-new">À créer</span>
+                          <span className="outils-it-status is-new">Dossier à initialiser</span>
                         )}
                       </td>
                       <td>
@@ -480,11 +495,11 @@ function OutilsIT() {
                   />
                 </label>
                 <label>
-                  Échéance
+                  Échéance (embauche + 15 jours ouvrables)
                   <input
                     type="date"
                     value={dossierForm.deadline}
-                    onChange={(event) => updateDossierForm({ deadline: event.target.value })}
+                    readOnly
                   />
                 </label>
               </div>
@@ -616,11 +631,13 @@ function OutilsIT() {
       ) : activeTab === 'dashboard' ? (
         <section className="outils-it-dashboard">
           <div className="outils-it-metrics">
-            <MetricCard label="Dossiers suivis" value={metrics.total} />
-            <MetricCard label="En cours" value={metrics.ongoing} />
-            <MetricCard label="Terminés" value={metrics.completed} />
-            <MetricCard label="En retard" value={metrics.overdue} isWarning />
+            <MetricCard label="Collaborateurs concernés" value={metrics.total} />
+            <MetricCard label="Création en cours" value={metrics.people[1]} />
+            <MetricCard label="Dossiers finalisés" value={metrics.people[0]} />
+            <MetricCard label="Délai dépassé" value={metrics.people[2]} isWarning />
+            <MetricCard label="En attente d’attribution" value={metrics.people[3]} />
           </div>
+          <ITCharts metrics={metrics} />
           <div className="outils-it-panel">
             <div className="outils-it-panel-heading">
               <div>
@@ -636,30 +653,30 @@ function OutilsIT() {
                     <th>Collaborateur</th>
                     <th>Fonction / pôle</th>
                     <th>Login</th>
-                    <th>Création</th>
-                    <th>Échéance</th>
-                    <th>Outils</th>
+                    <th>Date d’embauche</th>
+                    <th>Date limite</th>
+                    <th>Outils créés</th>
                     <th>État</th>
                     <th>Suivi</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {dossiers.map((item) => (
+                  {collaborators.map((item) => (
                     <tr key={item.id}>
                       <td>{item.matricule || '—'}</td>
                       <td>{displayName(item)}</td>
                       <td>{[item.fonction, item.pole].filter(Boolean).join(' · ') || '—'}</td>
                       <td>{item.login || '—'}</td>
-                      <td>{formatDate(item.dossier.date_creation)}</td>
-                      <td>{formatDate(item.dossier.date_deadline)}</td>
-                      <td>{item.dossier.outils.length}</td>
+                      <td>{formatDate(item.date_embauche)}</td>
+                      <td>{formatDate(toolDeadline(item.date_embauche))}</td>
+                      <td>{(item.dossier?.outils || []).filter(tool=>tool.statut==='Terminé').length}/{item.dossier?.outils?.length || 0}</td>
                       <td>
-                        <span className={`outils-it-status ${item.dossier.etat === 'Terminé' ? 'is-done' : ''}`}>
-                          {item.dossier.etat}
+                        <span className={`outils-it-status ${item.dossier?.etat === 'Terminé' ? 'is-done' : ''}`}>
+                          {item.dossier?.etat || "À démarrer"}
                         </span>
                       </td>
-                      <td>{item.dossier.statut_suivi}</td>
+                      <td><span className={`outils-it-status ${item.dossier?.statut_suivi==='Respecté'?'is-done':item.dossier?.statut_suivi==='Non respecté'?'is-late':''}`}>{item.dossier?.statut_suivi || (toolDeadline(item.date_embauche) && toolDeadline(item.date_embauche) < today() ? "Non respecté" : "À démarrer")}</span></td>
                       <td>
                         <button className="outils-it-link-button" type="button" onClick={() => openDossier(item)}>
                           Ouvrir
@@ -667,7 +684,7 @@ function OutilsIT() {
                       </td>
                     </tr>
                   ))}
-                  {!dossiers.length && (
+                  {!collaborators.length && (
                     <tr><td className="outils-it-table-empty" colSpan="10">Aucun dossier IT n’a encore été créé.</td></tr>
                   )}
                 </tbody>
@@ -877,4 +894,17 @@ function MetricCard({ label, value, isWarning = false }) {
   )
 }
 
+const IT_COLORS = ['#168b70','#e5ae43','#d75b58','#a0aeb9']
+const IT_LABELS = ['Finalisés','En cours','Délai dépassé','Non démarrés']
+function ITDistribution({title,values,donut=false}) {
+  const labels = donut ? IT_LABELS : ["Dossiers finalisés","Création en cours","Délai dépassé","En attente d’attribution"]
+  const total = values.reduce((a,b)=>a+b,0)
+  let offset = 0
+  const stops = values.map((v,i)=>{const start=offset;offset+=total?v/total*100:0;return IT_COLORS[i]+' '+start+'% '+offset+'%'})
+  return <article className="it-chart-card"><h3>{title}</h3><div className="it-distribution"><div className={'it-pie '+(donut?'it-donut':'')} role="img" aria-label={labels.map((l,i)=>l+': '+values[i]).join(', ')} style={{background:total?'conic-gradient('+stops.join(',')+')':'#e7eeeb'}}>{donut&&<div><strong>{total}</strong><small>Outils attribués</small></div>}</div><div className="it-legend">{values.map((v,i)=><div key={i}><i style={{background:IT_COLORS[i]}}/><span>{labels[i]}</span><b>{v}</b><small>{total?Math.round(v/total*100):0}%</small></div>)}</div></div></article>
+}
+function ITCharts({metrics}) {
+  const max = Math.max(1,...metrics.months.flatMap(([,m])=>[m.people,m.tools]))
+  return <div className="it-charts"><article className="it-chart-card it-monthly"><h3>Évolution mensuelle des besoins IT</h3><p>Par mois d’embauche · outils attribués</p><div className="it-bar-key"><span>● Collaborateurs</span><span>● Outils à créer (attribués)</span></div><div className="it-bars">{metrics.months.map(([month,m])=><div className="it-month" key={month}><div className="it-bar-pair">{[m.people,m.tools].map((v,i)=><div key={i} className={'it-bar it-bar-'+i} style={{height:(v/max*100)+'%'}} title={String(v)}><b>{v}</b></div>)}</div><small>{month}</small></div>)}</div>{!metrics.months.length&&<p>Aucune donnée disponible.</p>}</article><ITDistribution title="Statut des outils" values={metrics.tools} donut/><ITDistribution title="Avancement des dossiers collaborateurs" values={metrics.people}/></div>
+}
 export default OutilsIT

@@ -16,3 +16,11 @@ body {
 #root {
   min-height: 100svh;
 }
+
+
+:root{color-scheme:light;accent-color:#108b81}
+*,*::before,*::after{box-sizing:border-box}
+body{line-height:1.5}
+button,input,select,textarea{font:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0e9f8b;outline-offset:2px}
+::selection{background:#c5f2e8;color:#123746}

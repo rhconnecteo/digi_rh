@@ -1,6 +1,6 @@
 import logging
 import os
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 import psycopg
@@ -19,6 +19,18 @@ from outils_it.schemas import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/outils-it", tags=["Création Outils"])
+
+
+def _tool_deadline(hire_date: date | None) -> date | None:
+    if hire_date is None:
+        return None
+    deadline = hire_date
+    remaining = 15
+    while remaining:
+        deadline += timedelta(days=1)
+        if deadline.weekday() < 5:
+            remaining -= 1
+    return deadline
 
 
 def _get_database_url() -> str:
@@ -164,12 +176,16 @@ def list_it_collaborators(user: CurrentUser) -> list[CollaborateurOutilsITRespon
             bool(tools) and all(tool["statut"] == "Terminé" for tool in tools)
         )
         dossier["etat"] = "Terminé" if is_complete else "En cours"
-        deadline = dossier["date_deadline"]
+        deadline = _tool_deadline(collaborator["date_embauche"])
+        dossier["date_deadline"] = deadline
         finished_at = dossier["date_fin"]
         if is_complete and deadline and finished_at:
             dossier["statut_suivi"] = (
                 "Respecté" if finished_at <= deadline else "Non respecté"
             )
+
+        elif not is_complete and deadline and date.today() > deadline:
+            dossier["statut_suivi"] = "Non respecté"
 
     return [
         CollaborateurOutilsITResponse(**collaborator)
@@ -332,7 +348,7 @@ def save_it_case(
             with connection.transaction():
                 collaborator = connection.execute(
                     """
-                    SELECT id, matricule_cnto
+                    SELECT id, matricule_cnto, date_embauche
                     FROM identification_collaborateur
                     WHERE id = %s
                     FOR UPDATE
@@ -366,7 +382,7 @@ def save_it_case(
                         collaborateur_id,
                         collaborator["matricule_cnto"],
                         payload.date_creation,
-                        payload.date_deadline,
+                        _tool_deadline(collaborator["date_embauche"]),
                         payload.ne_pas_creer_outils,
                         dossier_date_fin,
                         user_id,

@@ -421,3 +421,49 @@
     flex: 1 1 140px;
   }
 }
+
+/* Welcome+ dashboard refresh */
+.recruitment-dashboard{gap:20px;color:#173d35}
+.recruitment-dashboard-heading h2{font-size:25px;color:#123e35;letter-spacing:-.7px}
+.recruitment-dashboard-heading p,.recruitment-dashboard-table-heading p{font-size:12px;color:#62786f}
+.recruitment-metric-grid{gap:12px}
+.recruitment-metric-card{position:relative;overflow:hidden;min-height:132px;border:0;border-radius:20px;padding:17px 18px;background:var(--metric-bg,#e9f5ef);box-shadow:0 5px 18px #173d3509;transition:transform .18s}
+.recruitment-metric-card:hover{transform:translateY(-2px)}
+.recruitment-metric-card::after{content:"";position:absolute;right:-25px;bottom:-45px;width:120px;height:120px;border:18px solid currentColor;border-radius:50%;opacity:.06;pointer-events:none}
+.recruitment-metric-card span{font-size:12px;color:inherit;max-width:95%}
+.recruitment-metric-card strong{font-size:36px;letter-spacing:-1.5px;color:inherit;font-variant-numeric:tabular-nums}
+.recruitment-metric-card small{font-size:10px;color:inherit;opacity:.85}
+.metric-total{--metric-bg:#103e35;color:#fff}.metric-open{--metric-bg:#e3f4eb;color:#175a43}.metric-progress{--metric-bg:#e1f3f2;color:#165d61}.metric-closed{--metric-bg:#eaeafa;color:#514b87}.metric-cancelled{--metric-bg:#f9ece9;color:#943e37}.metric-overdue{--metric-bg:#fbe9df;color:#943f28}.metric-respected{--metric-bg:#e8f2d9;color:#41642b}.metric-cvs{--metric-bg:#fff1d6;color:#805511}
+.recruitment-chart-panel,.recruitment-dashboard-table-wrap,.recruitment-dashboard-filters{border:1px solid #e0e9e4;border-radius:20px;background:#fff;box-shadow:0 6px 22px #173d3508}
+.recruitment-chart-heading,.recruitment-dashboard-table-heading{padding:20px}
+.recruitment-dashboard-table-heading h3{font-size:17px;color:#173d35}
+.recruitment-chart{width:100%;min-width: min(100%,760px);height:auto;max-height:340px}
+.recruitment-chart-scroll{padding:0 20px 14px}
+.recruitment-chart-bar{fill:url(#recruitment-bar-gradient);transition:opacity .15s}
+.recruitment-chart-bar:hover{opacity:.72}
+.recruitment-chart-gridline{stroke:#e2ebe6;stroke-dasharray:4 5}
+.recruitment-chart-label,.recruitment-chart-tick{font-size:12px;fill:#536e63}
+.recruitment-chart-value{font-size:13px;fill:#173d35}
+.recruitment-dashboard-table th{background:#eff5f1;color:#526d61;font-size:11px;padding:14px}
+.recruitment-dashboard-table td{font-size:12px;padding:14px;color:#36544a}
+.recruitment-dashboard-table td:first-child strong{font-size:12px;color:#173d35}
+.recruitment-dashboard-table td:first-child small{font-size:11px;color:#647b70}
+.recruitment-dashboard-table tbody tr:hover{background:#f5faf7}
+.dashboard-status,.dashboard-deadline{font-size:10px;padding:6px 10px}
+.dashboard-detail-button{font-size:11px;border-radius:10px;padding:8px 12px}
+.recruitment-pagination{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 20px;border-top:1px solid #e5ede8;font-size:12px;color:#536e63}
+.recruitment-pagination>div{display:flex;align-items:center;gap:12px}
+.recruitment-pagination button{background:#eaf5ee;color:#175a43;border:1px solid #d7e8dd;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}
+.recruitment-pagination button:disabled{opacity:.45;cursor:default}
+.recruitment-export-button{background:#087b65;font-size:12px;border-radius:12px}
+.recruitment-dashboard-filters label,.recruitment-chart-controls label{font-size:11px;color:#536e63}
+.recruitment-dashboard-filters input,.recruitment-dashboard-filters select,.recruitment-chart-controls select{font-size:12px;border-radius:10px;min-height:38px}
+@media(max-width:650px){.recruitment-metric-card{min-height:115px;padding:13px}.recruitment-metric-card strong{font-size:30px}.recruitment-chart{min-width:520px}}
+@media(prefers-reduced-motion:reduce){.recruitment-metric-card,.recruitment-chart-bar{transition:none}}
+
+/* Keep all eight filters aligned when desktop space permits. */
+.recruitment-dashboard-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));align-items:end;gap:9px}
+.recruitment-dashboard-filters label,.recruitment-dashboard-filters .recruitment-fpr-filter{min-width:0;max-width:100%}
+.recruitment-dashboard-filters input,.recruitment-dashboard-filters select{min-width:0}
+.recruitment-filter-count{grid-column:1/-1;justify-self:end;padding-bottom:0}
+@media(min-width:1200px){.recruitment-dashboard-filters{grid-template-columns:minmax(170px,1.4fr) repeat(7,minmax(0,1fr))}.recruitment-clear-filter{grid-column:1/3}}

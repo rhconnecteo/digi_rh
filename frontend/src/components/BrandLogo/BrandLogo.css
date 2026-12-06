@@ -1,0 +1,8 @@
+.welcome-logo{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;font-weight:800;letter-spacing:-.065em;line-height:1;color:#123c38}
+.welcome-logo__icon{width:44px;height:44px;flex:0 0 44px;display:inline-flex;color:#087f70}
+.welcome-logo__icon svg{width:100%;height:100%}
+.welcome-logo__word{font-size:clamp(23px,2.3vw,30px)}
+.welcome-logo__word span{color:#0d927e}
+.welcome-logo--light{color:#fff}
+.welcome-logo--light .welcome-logo__word span{color:#a7f3d0}
+.welcome-logo--compact .welcome-logo__icon{width:42px;height:42px;flex-basis:42px}

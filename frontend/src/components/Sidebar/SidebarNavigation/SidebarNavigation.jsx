@@ -14,6 +14,7 @@ const navigationItems = [
   { label: 'Collaborateur', icon: <IconIdentification /> },
   { label: 'Création Outils', icon: <IconOutils /> },
   { label: "Test d'outil et retour", icon: <IconTest /> },
+  { label: 'Vision 360°', icon: <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2.5"/><path d="M7 17c0-5 10-5 10 0"/></svg> },
 ]
 
 function SidebarNavigation({ activeItem, visibleItems, onSelect, collapsed = false }) {
