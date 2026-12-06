@@ -61,3 +61,16 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 /* Avoid clipping native select text when legacy fixed heights meet new padding. */
 .app-shell select{box-sizing:border-box!important;min-height:38px!important;height:auto!important;line-height:1.4!important;padding:8px 28px 8px 12px!important}
 .app-shell input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not([type=hidden]){min-height:38px;line-height:1.4;padding-block:8px!important}
+
+.welcome-pagination{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:16px 4px 4px;color:var(--ink-soft);font-size:13px}
+.welcome-pagination>span:first-child{margin-right:auto}
+.welcome-pagination button{border:0;border-radius:999px;background:var(--ink);color:white;padding:9px 16px;font-weight:600;cursor:pointer}
+.welcome-pagination button:disabled{background:var(--bg);color:var(--ink-soft);cursor:default;box-shadow:none}
+@media(min-width:800px){
+ #root>.app-shell{height:calc(100svh / .75);min-height:0!important;overflow:hidden!important;align-items:flex-start}
+ #root>.app-shell>main{height:100%;overflow-y:auto;overflow-x:hidden;box-sizing:border-box}
+ #root>.app-shell>.sidebar{flex-shrink:0}
+ .app-shell>main>:is(header,.workspace-page-heading),.app-shell .recruitment-page-header{position:sticky;top:0;z-index:8;background:var(--bg);padding-block:12px;margin-top:0}
+ .app-shell>main>:is(.outils-it-tabs,.workspace-section-nav),.app-shell .recruitment-view-nav{position:sticky;top:100px;z-index:7;background:var(--bg);padding-block:8px}
+ .app-shell .test-outil-toolbar{position:sticky;top:100px;z-index:7}
+}
