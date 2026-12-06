@@ -10,6 +10,7 @@ export default function Login({onLogin}) {
   const [opened,setOpened]=useState(false)
   function openForm(mode){setError('');setNotice('');setRegister(mode);setOpened(true)}
   function closeForm(){if(isSubmitting)return;setOpened(false);setPassword('');setError('')}
+  const [matricule,setMatricule]=useState('')
   const [username,setUsername]=useState('')
   const [password,setPassword]=useState('')
   const [error,setError]=useState('')
@@ -38,10 +39,10 @@ export default function Login({onLogin}) {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ matricule: matricule.trim().toUpperCase(), username, password }),
       })
       const result = await readJsonResponse(response)
-      if (!response.ok) throw new Error(result.detail || 'La connexion a échoué.')
+      if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Vérifiez les informations saisies.')
       onLogin(result)
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Une erreur inattendue s’est produite.')
@@ -76,6 +77,8 @@ export default function Login({onLogin}) {
         <div className="wp-form-brand"><BrandLogo/></div>
         <h2>Bienvenue.</h2>
         <p className="wp-intro">Connectez-vous pour continuer.</p>{notice && <p className="wp-notice" role="status">{notice}</p>}
+        <label htmlFor="wp-matricule">Matricule</label>
+        <input id="wp-matricule" value={matricule} onChange={e=>setMatricule(e.target.value.toUpperCase())} autoComplete="off" maxLength={80} required placeholder="Votre matricule"/>
         <label htmlFor="wp-user">Nom d’utilisateur</label>
         <input id="wp-user" value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" required placeholder="Votre identifiant"/>
         <label htmlFor="wp-password">Mot de passe</label>
