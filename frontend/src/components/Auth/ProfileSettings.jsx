@@ -3,10 +3,12 @@ import { readJsonResponse } from '../../api'
 import { playSuccessSound } from '../../uiFeedback'
 import { SignaturePad } from '../creation_fpr/Formulaire/Formulaire'
 import PasswordInput from './PasswordInput'
+import UserAdministration from '../creation_fpr/UserAdministration'
 import './ProfileSettings.css'
 import './PasswordInput.css'
 
 function ProfileSettings({ user, onClose, onSaved, onLogout }) {
+  const [showAdministration,setShowAdministration]=useState(false)
   const [displayName, setDisplayName] = useState(user.display_name || '')
   const [email, setEmail] = useState(user.email || '')
   const [photo, setPhoto] = useState(user.photo_utilisateur || null)
@@ -73,22 +75,23 @@ function ProfileSettings({ user, onClose, onSaved, onLogout }) {
   return (
     <div className="fpr-profile-backdrop">
       <section
-        className="fpr-profile-dialog"
+        className={`fpr-profile-dialog${showAdministration && user.role === "admin" ? " fpr-profile-admin-dialog" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="fpr-profile-title"
       >
         <header className="fpr-profile-heading">
           <div>
-            <h2 id="fpr-profile-title">Mon <em>compte</em></h2>
-            <p>Modifiez vos informations et vos éléments de signature.</p>
+            <h2 id="fpr-profile-title">{showAdministration && user.role === "admin" ? "Administration" : <>Mon <em>compte</em></>}</h2>
+            <p>{showAdministration && user.role === "admin" ? "Gérez les comptes utilisateurs et le catalogue des fonctions." : "Modifiez vos informations et vos éléments de signature."}</p>
           </div>
           <button type="button" className="fpr-profile-close" onClick={onClose} aria-label="Fermer">
             ×
           </button>
         </header>
 
-        <form onSubmit={saveProfile}>
+        {user.role === 'admin' && <nav className="profile-admin-tabs" aria-label="Paramètres administrateur"><button type="button" aria-pressed={!showAdministration} onClick={()=>setShowAdministration(false)}>Mon compte</button><button type="button" aria-pressed={showAdministration} onClick={()=>setShowAdministration(true)}>Administration</button></nav>}
+        {showAdministration && user.role === 'admin' ? <UserAdministration onClose={()=>setShowAdministration(false)} /> : <form onSubmit={saveProfile}>
           <div className="fpr-profile-identity">
             <div className="fpr-profile-avatar">
               {photo ? <img src={photo} alt="" /> : <span>{displayName.trim().charAt(0).toUpperCase() || '?'}</span>}
@@ -162,7 +165,7 @@ function ProfileSettings({ user, onClose, onSaved, onLogout }) {
               {isSaving ? 'Enregistrement…' : 'Enregistrer mon compte'}
             </button>
           </footer>
-        </form>
+        </form>}
       </section>
     </div>
   )
