@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { readJsonResponse } from '../../api'
 import BrandLogo from '../BrandLogo/BrandLogo'
 import PasswordInput from './PasswordInput'
@@ -53,7 +53,7 @@ function Lamp({ lit, pull, swing, onToggle, handlers }) {
           }}
           {...handlers}
         >
-          <rect x="98" y="110" width="28" height={90 + pull} fill="transparent" />
+          <rect x="88" y="110" width="48" height={90 + pull} fill="transparent" />
           <line x1="112" y1="127" x2="112" y2={150 + pull} className="fpr-lamp-string" />
           <circle cx="112" cy={156 + pull} r="6" className="fpr-lamp-bead" />
         </g>
@@ -68,18 +68,13 @@ function Login({ onLogin }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [lit, setLit] = useState(true)
+  const [lit, setLit] = useState(false)
   const [pull, setPull] = useState(0)
   const [swing, setSwing] = useState(0)
   const [shake, setShake] = useState(0)
   const dragStart = useRef(null)
   const usernameRef = useRef(null)
 
-  useEffect(() => {
-    if (!lit) return undefined
-    const timer = setTimeout(() => usernameRef.current?.focus(), 100)
-    return () => clearTimeout(timer)
-  }, [lit])
 
   function toggleLight() {
     setLit((value) => !value)
@@ -171,12 +166,13 @@ function Login({ onLogin }) {
       <section className="fpr-login-panel" aria-label="Connexion à Welcome+">
         <Lamp lit={lit} pull={pull} swing={swing} onToggle={toggleLight} handlers={handlers} />
 
+        <p className="fpr-lamp-instruction">{lit ? "Tirez le cordon pour éteindre" : "Tirez le cordon pour allumer"}</p>
         <div className="fpr-login-stage">
           <span className="fpr-login-beam" aria-hidden="true" />
 
           <form className={`fpr-login-card${shakeClass}`} onSubmit={submit}>
             <div className="fpr-login-mobile-brand" style={{ '--i': 0 }}>
-              <BrandLogo />
+              <BrandLogo light={!lit} />
             </div>
             <span className="fpr-login-eyebrow" style={{ '--i': 1 }}>Bienvenue dans votre espace</span>
             <h2 style={{ '--i': 2 }}>Connexion</h2>
