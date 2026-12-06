@@ -55,7 +55,7 @@ export default function Login({onLogin}) {
 
 
   return <main className="wp-login photo-login">
-    <div className="photo-login-scene" aria-hidden="true" style={{backgroundImage: 'url("'+import.meta.env.BASE_URL+'media/welcome-lobby-wide.webp")'}}/>
+    <div className="photo-login-scene" aria-hidden="true" style={{backgroundImage: 'url("'+import.meta.env.BASE_URL+'media/connecteo-lobby.webp")'}}/>
     <section className="photo-login-panel welcome-entry-panel" aria-label={register?"Inscription":"Connexion"}>
       {!opened ? <div className="welcome-entry"><div className="welcome-entry-brand"><BrandLogo light/></div><p>Votre espace collaboratif d’entreprise</p><button type="button" className="welcome-entry-primary" onClick={()=>openForm(false)}>Se connecter <span aria-hidden="true">›</span></button><button type="button" className="welcome-entry-secondary" onClick={()=>openForm(true)}>Créer un compte <span aria-hidden="true">›</span></button></div> : <div className="welcome-entry-modal" onKeyDown={e=>{if(e.key==="Escape")closeForm()}}><button type="button" className="welcome-entry-close" aria-label="Fermer" disabled={isSubmitting} onClick={closeForm}>×</button>
       {register ? <form className="wp-form wp-register" onSubmit={registerAccount}>
