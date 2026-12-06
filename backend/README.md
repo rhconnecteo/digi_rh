@@ -178,3 +178,7 @@ Au démarrage, le backend applique des migrations non destructives aux tables
 existantes. L'utilisateur configuré dans `DATABASE_URL` doit pouvoir modifier
 les tables concernées. Si une table est absente ou si une migration échoue,
 Uvicorn affiche l'erreur PostgreSQL et ne démarre pas l'API.
+
+## Matricule et récupération du compte administrateur
+
+Dans backend/.env, configurez FPR_ADMIN_MATRICULE avec le matricule réel de l'administrateur, ainsi que FPR_ADMIN_USERNAME et FPR_ADMIN_PASSWORD (12 caractères minimum). Au démarrage, le compte configuré est recréé s'il est absent. Un compte existant sans matricule reçoit le matricule configuré ; son mot de passe existant n'est pas remplacé. Ne publiez jamais ces secrets. Les autres comptes doivent recevoir un matricule validé par l'administration avant de pouvoir se connecter.
