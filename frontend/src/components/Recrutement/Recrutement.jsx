@@ -395,7 +395,6 @@ function Recrutement({ user }) {
         <div className="workspace-sticky-header">
           <header className="recruitment-page-header workspace-page-heading">
             <div>
-              <span className="recruitment-eyebrow">Espace FPR / Pilotage</span>
               <h1>Recrutement</h1>
               <p>Suivez l’avancement, les candidatures et les entretiens pour chaque FPR.</p>
             </div>
