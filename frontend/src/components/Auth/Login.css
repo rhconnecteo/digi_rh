@@ -181,3 +181,10 @@
 @media(min-width:761px){.photo-login-panel .wp-form{width:100%;max-width:none;height:82%;max-height:720px;margin:0 16% 0 2%;justify-content:center}}
 @media(max-width:760px){.wp-login.photo-login{grid-template-columns:1fr;grid-template-rows:1fr}.photo-login-scene{display:block;background-size:cover;background-position:24% center}.photo-login-panel{grid-column:1;grid-row:1;background:#163c3340;padding:16px}.photo-login-panel .wp-form{width:min(100%,420px);margin:0;background:linear-gradient(155deg,#fffef9f5,#e5f0dff5)}}
 @media(max-height:540px){.photo-login-panel .wp-form{height:auto;max-height:none;margin-block:12px}}
+
+/* Full lobby photograph: preserve natural proportions. */
+.wp-login.photo-login{grid-template-columns:55% 45%;height:100dvh;min-height:0;overflow:hidden}
+.photo-login-scene{background-size:cover;background-position:left center}
+.photo-login-panel .wp-form{width:82%;max-width:550px;height:auto;max-height:none;margin:0 8% 0 0;padding:clamp(18px,4vh,40px) clamp(20px,3vw,44px) clamp(32px,7vh,65px);background:linear-gradient(145deg,#fffdf3e8,#e6edcfda);backdrop-filter:blur(18px);border:2px solid #fff5d9;box-shadow:0 0 18px #fff1c4a0,0 20px 45px #173e3340}
+@media(max-width:760px){.wp-login.photo-login{grid-template-columns:1fr;grid-template-rows:1fr}.photo-login-panel{grid-column:1;grid-row:1}.photo-login-panel .wp-form{width:min(100%,420px);margin:0}.photo-login-scene{background-position:center}}
+@media(max-height:480px){.wp-login.photo-login{height:auto;min-height:100dvh;overflow:visible}}
