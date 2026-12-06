@@ -1,9 +1,1 @@
-.sidebar-brand{display:flex;align-items:center;min-height:52px;padding:0 5px}
-.brand-mark{display:none}
-.brand-text{min-width:0}
-.brand-caption{margin:5px 0 0 54px;color:#a6bbcf;font-size:11px;letter-spacing:.015em}
-.sidebar-brand .welcome-logo__word{font-size:26px}
-@media (min-width:701px){
- .sidebar.collapsed .brand-mark{display:flex}
- .sidebar.collapsed .brand-text{display:none}
-}
+.sidebar-brand{display:flex;align-items:center;gap:12px;min-height:50px}.brand-mark{width:50px;height:50px;flex:0 0 50px;display:grid;place-items:center;background:var(--mint);color:var(--mint-ink);border-radius:18px;box-shadow:var(--clay);font:700 26px var(--font-title)}.brand-text{font:700 24px var(--font-title);color:var(--ink);letter-spacing:-.03em}
