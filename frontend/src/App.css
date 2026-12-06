@@ -116,3 +116,10 @@
 .workspace-section-tab{font-size:12px;min-height:40px}
 .workspace-section-tab.active{color:#0d7168;background:#e6f7f2}
 @media(max-width:700px){.workspace-section-tab{flex:0 0 auto;padding:0 12px}.workspace-section-nav{justify-content:flex-start}}
+
+/* Compact desktop workspace; browser zoom remains unchanged. */
+@media(min-width:701px){
+ .app-shell{zoom:.9;min-height:calc(100svh / .9)}
+ .app-shell .sidebar{height:calc(100svh / .9)}
+ .app-shell .workspace-sticky-header{margin-bottom:15px}
+}
