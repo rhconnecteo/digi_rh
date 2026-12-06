@@ -236,3 +236,9 @@
 .wp-preview-note{font-size:12px;color:#294a40;margin:12px 0}
 @media(max-width:760px){.wp-register-grid{grid-template-columns:1fr 1fr}.photo-login-panel .wp-register{max-height:calc(100dvh - 24px);overflow:auto}}
 @media(max-height:580px){.photo-login-panel .wp-register{max-height:calc(100dvh - 16px);overflow:auto}}
+
+/* Keep full people visible; fill remaining width without cropping or blur. */
+@media(min-width:761px){.wp-login.photo-login .photo-login-scene{background-size:contain;background-position:center;background-color:#b7a58e}}
+.photo-login-panel .wp-register{padding-block:clamp(12px,2vh,24px)}
+.wp-register-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wp-register-grid>div{min-width:0}.wp-register-grid input{margin:0;min-height:40px!important}.wp-register-grid label{display:block}.wp-register .wp-submit{margin-top:14px}.wp-notice{background:#e0f5e7;color:#14543b;padding:8px;border-radius:10px;font-size:13px}
+@media(max-width:480px){.wp-register-grid{grid-template-columns:1fr}.wp-login.photo-login:has(.wp-register){height:auto;min-height:100dvh;overflow:auto}}
