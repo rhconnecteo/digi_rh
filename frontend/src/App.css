@@ -1,0 +1,109 @@
+.app-shell {
+  min-height: 100svh;
+  display: flex;
+  background: #f7f9fc;
+  color: #172033;
+}
+
+.workspace-sticky-header {
+  position: static;
+  margin: 0 0 18px;
+  padding: 0;
+  background: transparent;
+}
+
+.workspace-page-heading {
+  margin: 0 0 14px;
+}
+
+.workspace-section-nav {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow-x: auto;
+  border: 1px solid #e1e9ef;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  scrollbar-width: thin;
+}
+
+.workspace-section-tab {
+  min-height: 35px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1 1 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #6c8295;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.workspace-section-tab:hover {
+  background: #f5faf9;
+  color: #287f75;
+}
+
+.workspace-section-tab.active {
+  border-color: #d8ebe6;
+  background: #eaf6f3;
+  color: #218f82;
+  box-shadow: 0 2px 6px rgba(34, 67, 101, 0.08);
+}
+
+.workspace-section-tab > span {
+  font-size: 14px;
+}
+
+@media (max-width: 700px) {
+  .app-shell {
+    display: block;
+  }
+}
+.fpr-session-error {
+  position: fixed;
+  z-index: 3;
+  inset: 14px 14px auto;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #f1c7c3;
+  border-radius: 9px;
+  background: #fff1f0;
+  color: #a43731;
+  font-size: 12px;
+}
+
+.fpr-session-error button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.fpr-session-loading {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: #f7f9fc;
+  color: #35566d;
+  font-size: 14px;
+}

@@ -1,0 +1,492 @@
+import { useCallback, useEffect, useState } from 'react'
+import { getApiErrorMessage, readJsonResponse } from '../../api'
+import PasswordInput from '../Auth/PasswordInput'
+import { playSuccessSound } from '../../uiFeedback'
+import '../Auth/PasswordInput.css'
+import './UserAdministration.css'
+
+const roleOptions = [
+  ['demandeur', 'Demandeur'],
+  ['rh', 'RH'],
+  ['dirop', 'DIROP'],
+  ['dg', 'DG'],
+  ['finance', 'Finance'],
+  ['collaborateur', 'Collaborateur'],
+  ['it', 'IT'],
+]
+
+function roleRequiresPoles(role) {
+  return !['collaborateur', 'it'].includes(role)
+}
+
+const authorizedPoles = [
+  'SUPPORT',
+  'MVOLA',
+  'YAS',
+  'TERSEA',
+  'COMETE',
+  'COMEX',
+  'OPEN FIELD',
+]
+
+const emptyFunctionForm = {
+  fonction: '',
+  niveau: '',
+  statut: '',
+  direction: '',
+  pole: '',
+}
+
+function PoleSelector({ selectedPoles, onChange, username, compact = false }) {
+  function toggle(pole, isSelected) {
+    onChange(isSelected
+      ? authorizedPoles.filter((item) => selectedPoles.includes(item) || item === pole)
+      : selectedPoles.filter((item) => item !== pole))
+  }
+
+  return (
+    <fieldset className={`fpr-pole-selector${compact ? ' fpr-pole-selector-compact' : ''}`}>
+      <legend>{username ? `Pôles autorisés pour ${username}` : 'Pôles autorisés'}</legend>
+      <label className="fpr-pole-option fpr-pole-select-all">
+        <input
+          type="checkbox"
+          checked={selectedPoles.length === authorizedPoles.length}
+          onChange={(event) => onChange(event.target.checked ? authorizedPoles : [])}
+        />
+        <span>{compact ? 'Tous' : 'Tous les pôles'}</span>
+      </label>
+      <div className="fpr-pole-options">
+        {authorizedPoles.map((pole) => (
+          <label className="fpr-pole-option" key={pole}>
+            <input
+              type="checkbox"
+              checked={selectedPoles.includes(pole)}
+              onChange={(event) => toggle(pole, event.target.checked)}
+            />
+            <span>{pole}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function UserAdministration({ onClose }) {
+  const [users, setUsers] = useState([])
+  const [form, setForm] = useState({
+    username: '',
+    email: '',
+    display_name: '',
+    role: 'demandeur',
+    poles: [],
+    password: '',
+  })
+  const [functionForm, setFunctionForm] = useState(emptyFunctionForm)
+  const [passwordEdits, setPasswordEdits] = useState({})
+  const [poleEdits, setPoleEdits] = useState({})
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isSavingFunction, setIsSavingFunction] = useState(false)
+  const [updatingUserId, setUpdatingUserId] = useState(null)
+  const [deletingUserId, setDeletingUserId] = useState(null)
+
+  const loadUsers = useCallback(async () => {
+    setIsLoading(true)
+    setError('')
+    try {
+      const response = await fetch('/api/auth/users')
+      const result = await readJsonResponse(response)
+      if (!response.ok) {
+        throw new Error(getApiErrorMessage(result.detail, 'Impossible de charger les comptes.'))
+      }
+      setUsers(result)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Une erreur inattendue s’est produite.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadUsers()
+  }, [loadUsers])
+
+  async function createUser(event) {
+    event.preventDefault()
+    if (roleRequiresPoles(form.role) && !form.poles.length) {
+      setError('Attribuez au moins un pôle autorisé au compte.')
+      return
+    }
+    setIsSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch('/api/auth/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const result = await readJsonResponse(response)
+      if (!response.ok) {
+        throw new Error(getApiErrorMessage(result.detail, 'La création du compte a échoué.'))
+      }
+      setUsers((current) => [...current, result].sort((a, b) => a.role.localeCompare(b.role)))
+      setForm({ username: '', email: '', display_name: '', role: 'demandeur', poles: [], password: '' })
+      playSuccessSound()
+      setNotice(`Le compte ${result.username} a été créé.`)
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Une erreur inattendue s’est produite.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function createFunction(event) {
+    event.preventDefault()
+    setIsSavingFunction(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch('/api/creation-fpr/fonctions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...functionForm,
+          statut: functionForm.statut.trim() || null,
+        }),
+      })
+      const result = await readJsonResponse(response)
+      if (!response.ok) {
+        throw new Error(getApiErrorMessage(result.detail, 'L’ajout de la fonction a échoué.'))
+      }
+      setFunctionForm(emptyFunctionForm)
+      playSuccessSound()
+      setNotice(`La fonction ${result.fonction} a été ajoutée au catalogue.`)
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Une erreur inattendue s’est produite.')
+    } finally {
+      setIsSavingFunction(false)
+    }
+  }
+
+  async function updateUser(userId, changes) {
+    if (updatingUserId !== null || deletingUserId !== null) return
+    setUpdatingUserId(userId)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(`/api/auth/users/${userId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes),
+      })
+      const result = await readJsonResponse(response)
+      if (!response.ok) {
+        throw new Error(getApiErrorMessage(result.detail, 'La mise à jour du compte a échoué.'))
+      }
+      setUsers((current) => current.map((item) => item.id === result.id ? result : item))
+      if (changes.password) {
+        setPasswordEdits((current) => ({ ...current, [userId]: '' }))
+      }
+      if (changes.poles !== undefined) {
+        setPoleEdits((current) => ({ ...current, [userId]: result.poles }))
+      }
+      playSuccessSound()
+      setNotice(`Le compte ${result.username} a été mis à jour.`)
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'Une erreur inattendue s’est produite.')
+    } finally {
+      setUpdatingUserId(null)
+    }
+  }
+
+  async function deleteUser(account) {
+    if (updatingUserId !== null || deletingUserId !== null) return
+    const confirmed = window.confirm(
+      `Supprimer définitivement le compte ${account.username} ?\n\n`
+      + 'Un compte associé à un ou plusieurs FPR ne pourra pas être supprimé.',
+    )
+    if (!confirmed) return
+
+    setDeletingUserId(account.id)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(`/api/auth/users/${account.id}`, { method: 'DELETE' })
+      const result = await readJsonResponse(response)
+      if (!response.ok) {
+        throw new Error(getApiErrorMessage(result.detail, 'La suppression du compte a échoué.'))
+      }
+      setUsers((current) => current.filter((item) => item.id !== result.id))
+      setPasswordEdits((current) => {
+        const next = { ...current }
+        delete next[account.id]
+        return next
+      })
+      setPoleEdits((current) => {
+        const next = { ...current }
+        delete next[account.id]
+        return next
+      })
+      playSuccessSound()
+      setNotice(`Le compte ${result.username} a été supprimé.`)
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Une erreur inattendue s’est produite.')
+    } finally {
+      setDeletingUserId(null)
+    }
+  }
+
+  return (
+    <section className="fpr-users-admin" aria-label="Administration FPR">
+      <header className="fpr-users-admin-heading">
+        <div>
+          <span>Administration</span>
+          <h2>Gestion des comptes et des fonctions</h2>
+          <p>Gérez les comptes signataires et ajoutez des fonctions au catalogue FPR.</p>
+        </div>
+        <button type="button" onClick={onClose}>Fermer</button>
+      </header>
+
+      <form className="fpr-user-create-form" onSubmit={createUser}>
+        <h3>Créer un compte</h3>
+        <div className="creation-fpr-fields">
+          <label className="form-field">
+            <span>Nom d’utilisateur</span>
+            <input
+              value={form.username}
+              onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))}
+              autoComplete="off"
+              minLength={3}
+              maxLength={255}
+              required
+            />
+          </label>
+          <label className="form-field">
+            <span>Adresse e-mail</span>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+              autoComplete="email"
+              maxLength={255}
+              required
+            />
+          </label>
+          <label className="form-field">
+            <span>Nom affiché</span>
+            <input
+              value={form.display_name}
+              onChange={(event) => setForm((current) => ({ ...current, display_name: event.target.value }))}
+              autoComplete="name"
+              maxLength={255}
+              required
+            />
+          </label>
+          <label className="form-field">
+            <span>Rôle</span>
+            <select
+              value={form.role}
+              onChange={(event) => setForm((current) => ({
+                ...current,
+                role: event.target.value,
+                poles: roleRequiresPoles(event.target.value) ? current.poles : [],
+              }))}
+            >
+              {roleOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+            </select>
+          </label>
+          {roleRequiresPoles(form.role) ? (
+            <PoleSelector
+              selectedPoles={form.poles}
+              onChange={(poles) => setForm((current) => ({ ...current, poles }))}
+            />
+          ) : (
+            <p className="fpr-users-no-poles">Aucun pôle requis pour ce rôle.</p>
+          )}
+          <label className="form-field">
+            <span>Mot de passe (12 caractères minimum)</span>
+            <PasswordInput
+              value={form.password}
+              onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
+              autoComplete="new-password"
+              minLength="12"
+              maxLength="128"
+              required
+            />
+          </label>
+        </div>
+        <button type="submit" disabled={isSaving}>
+          {isSaving ? 'Création…' : 'Créer le compte'}
+        </button>
+      </form>
+
+      <form className="fpr-function-create-form" onSubmit={createFunction}>
+        <h3>Ajouter une fonction au catalogue FPR</h3>
+        <div className="creation-fpr-fields">
+          <label className="form-field">
+            <span>Fonction</span>
+            <input
+              value={functionForm.fonction}
+              onChange={(event) => setFunctionForm((current) => ({ ...current, fonction: event.target.value }))}
+              maxLength={255}
+              required
+            />
+          </label>
+          <label className="form-field">
+            <span>Niveau</span>
+            <input
+              value={functionForm.niveau}
+              onChange={(event) => setFunctionForm((current) => ({ ...current, niveau: event.target.value }))}
+              maxLength={100}
+              required
+            />
+          </label>
+          <label className="form-field">
+            <span>Statut (facultatif)</span>
+            <input
+              value={functionForm.statut}
+              onChange={(event) => setFunctionForm((current) => ({ ...current, statut: event.target.value }))}
+              maxLength={100}
+            />
+          </label>
+          <label className="form-field">
+            <span>Direction / rattachement</span>
+            <input
+              value={functionForm.direction}
+              onChange={(event) => setFunctionForm((current) => ({ ...current, direction: event.target.value }))}
+              maxLength={255}
+              required
+            />
+          </label>
+          <label className="form-field">
+            <span>Pôle</span>
+            <select
+              value={functionForm.pole}
+              onChange={(event) => setFunctionForm((current) => ({ ...current, pole: event.target.value }))}
+              required
+            >
+              <option value="">Sélectionner un pôle…</option>
+              {authorizedPoles.map((pole) => <option value={pole} key={pole}>{pole}</option>)}
+            </select>
+          </label>
+        </div>
+        <button type="submit" disabled={isSavingFunction}>
+          {isSavingFunction ? 'Ajout…' : 'Ajouter la fonction'}
+        </button>
+      </form>
+
+      {error && <p className="form-feedback form-error" role="alert">{error}</p>}
+      {notice && <p className="fpr-users-notice" role="status">{notice}</p>}
+
+      <div className="fpr-users-table-wrap">
+        <table className="fpr-table">
+          <thead>
+            <tr><th>Utilisateur</th><th>Rôle</th><th>Pôles autorisés</th><th>État</th><th>Gestion</th></tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <tr><td className="fpr-table-message" colSpan="5">Chargement des comptes…</td></tr>
+            ) : users.length ? users.map((account) => (
+              <tr key={account.id}>
+                <td>
+                  <span className="fpr-name-cell">{account.display_name}</span>
+                  <span className="fpr-secondary-cell">{account.username}</span>
+                  <span className="fpr-secondary-cell">{account.email}</span>
+                </td>
+                <td>{roleOptions.find(([value]) => value === account.role)?.[1] || 'Administrateur'}</td>
+                <td>
+                  {roleRequiresPoles(account.role) && account.role !== 'admin' ? (
+                    <div className="fpr-user-poles">
+                      <PoleSelector
+                        compact
+                        username={account.username}
+                        selectedPoles={poleEdits[account.id] ?? account.poles ?? []}
+                        onChange={(poles) => setPoleEdits((current) => ({
+                          ...current,
+                          [account.id]: poles,
+                        }))}
+                      />
+                      <button
+                        type="button"
+                        disabled={updatingUserId !== null || deletingUserId !== null}
+                        onClick={() => updateUser(account.id, {
+                          poles: poleEdits[account.id] ?? account.poles ?? [],
+                        })}
+                      >
+                        {updatingUserId === account.id ? 'Enregistrement…' : 'Enregistrer'}
+                      </button>
+                    </div>
+                  ) : account.role === 'admin' ? '—' : 'Non requis'}
+                </td>
+                <td>{account.is_active ? 'Actif' : 'Désactivé'}</td>
+                <td>
+                  <div className="fpr-user-actions">
+                    <button
+                      type="button"
+                      disabled={updatingUserId !== null || deletingUserId !== null}
+                      onClick={() => updateUser(account.id, { is_active: !account.is_active })}
+                    >
+                      {updatingUserId === account.id
+                        ? 'Mise à jour…'
+                        : account.is_active ? 'Désactiver' : 'Réactiver'}
+                    </button>
+                    <button
+                      type="button"
+                      className="fpr-user-delete"
+                      disabled={updatingUserId !== null || deletingUserId !== null}
+                      onClick={() => deleteUser(account)}
+                    >
+                      {deletingUserId === account.id ? 'Suppression…' : 'Supprimer'}
+                    </button>
+                    <div className="fpr-user-password-reset">
+                      <label className="sr-only" htmlFor={`fpr-user-password-${account.id}`}>
+                        Nouveau mot de passe pour {account.username}
+                      </label>
+                      <div className="fpr-user-password-control">
+                        <PasswordInput
+                          className="fpr-reset-password-input"
+                          id={`fpr-user-password-${account.id}`}
+                          autoComplete="new-password"
+                          aria-describedby={`fpr-reset-password-hint-${account.id}`}
+                          minLength="12"
+                          placeholder="Nouveau mot de passe"
+                          value={passwordEdits[account.id] || ''}
+                          onChange={(event) => setPasswordEdits((current) => ({
+                            ...current,
+                            [account.id]: event.target.value,
+                          }))}
+                        />
+                        <span
+                          id={`fpr-reset-password-hint-${account.id}`}
+                          className="fpr-reset-password-hint"
+                        >
+                          Le bouton s’active dès 12 caractères
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className={updatingUserId === account.id ? 'fpr-user-action-loading' : ''}
+                        disabled={(passwordEdits[account.id] || '').length < 12
+                          || updatingUserId !== null || deletingUserId !== null}
+                        onClick={() => updateUser(account.id, { password: passwordEdits[account.id] })}
+                      >
+                        {updatingUserId === account.id ? 'Réinitialisation…' : 'Réinitialiser'}
+                      </button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            )) : (
+              <tr><td className="fpr-table-message" colSpan="5">Aucun compte disponible.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+export default UserAdministration

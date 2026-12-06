@@ -1,0 +1,188 @@
+.notification-center {
+  position: fixed;
+  z-index: 30;
+  bottom: 18px;
+  right: 18px;
+}
+
+.notification-center-toggle {
+  min-height: 38px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 13px;
+  background: linear-gradient(145deg, #ffffff, #edf2fb);
+  color: #23465d;
+  box-shadow:
+    7px 7px 15px rgba(131, 151, 181, 0.2),
+    -6px -6px 14px rgba(255, 255, 255, 0.94),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.9);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.notification-center-toggle.has-pending {
+  border-color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(145deg, #fff4f3, #f8dedd);
+  color: #a52e38;
+  box-shadow:
+    7px 7px 15px rgba(170, 91, 101, 0.2),
+    -6px -6px 14px rgba(255, 255, 255, 0.95),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+.notification-center-toggle.has-pending svg {
+  transform-origin: 50% 12%;
+  animation: notification-bell-shake 1.8s ease-in-out infinite;
+}
+
+.notification-center-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.notification-center-toggle:focus-visible,
+.notification-center-panel li button:focus-visible {
+  outline: 3px solid rgba(89, 128, 207, 0.55);
+  outline-offset: 3px;
+}
+
+@keyframes notification-bell-shake {
+  0%, 75%, 100% { transform: rotate(0); }
+  80% { transform: rotate(12deg); }
+  85% { transform: rotate(-12deg); }
+  90% { transform: rotate(8deg); }
+  95% { transform: rotate(-5deg); }
+}
+
+.notification-center-count {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #dd5963, #a92d3b);
+  color: #fff;
+  font-size: 10px;
+  box-shadow: 2px 2px 5px rgba(133, 34, 45, 0.28);
+}
+
+.notification-center-panel {
+  position: absolute;
+  bottom: 46px;
+  right: 0;
+  width: min(360px, calc(100vw - 28px));
+  max-height: min(440px, calc(100vh - 76px));
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f8faff, #edf2fa);
+  box-shadow:
+    14px 14px 32px rgba(106, 127, 158, 0.22),
+    -10px -10px 24px rgba(255, 255, 255, 0.96),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+.notification-center-panel > header {
+  padding: 13px 15px;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(202, 214, 231, 0.65);
+  color: #183650;
+  font-size: 13px;
+}
+
+.notification-center-panel > header span {
+  color: #71879a;
+}
+
+.notification-center-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-center-panel li + li {
+  border-top: 1px solid #edf1f4;
+}
+
+.notification-center-panel li button {
+  width: 100%;
+  padding: 12px 15px;
+  display: grid;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #23465d;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.notification-center-panel li button:hover {
+  background: linear-gradient(145deg, #eef5ff, #f9fbff);
+}
+
+.notification-center-panel li strong {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notification-center-panel li strong .notification-center-next {
+  flex: 0 0 auto;
+  color: #287f75;
+  font-size: 11px;
+}
+
+.notification-center-panel li span,
+.notification-center-empty,
+.notification-center-error {
+  color: #6f8495;
+  font-size: 11px;
+}
+
+.notification-center-empty,
+.notification-center-error {
+  margin: 0;
+  padding: 16px;
+}
+
+.notification-center-error {
+  color: #a43731;
+}
+
+@media (max-width: 700px) {
+  .notification-center {
+    bottom: 12px;
+    right: 10px;
+  }
+
+  .notification-center-toggle {
+    min-height: 34px;
+    padding: 0 9px;
+  }
+
+  .notification-center-toggle > span:not(.notification-center-count) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-center-toggle.has-pending svg {
+    animation: none;
+  }
+}

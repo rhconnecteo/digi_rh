@@ -1,0 +1,1 @@
+"""Recrutement API package."""

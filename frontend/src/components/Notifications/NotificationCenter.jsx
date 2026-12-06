@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { getApiErrorMessage, readJsonResponse } from '../../api'
+import { getSignatureSteps, isStepComplete } from '../creation_fpr/Formulaire/signatureSteps'
+import { isHroAccountComplete } from '../creation_fpr/Collaborateurs/hroRequirements'
+import { playUiSound } from '../../uiFeedback'
+import './NotificationCenter.css'
+
+const roleLabels = {
+  demandeur: 'Demandeur',
+  finance: 'Finance',
+  rh: 'RH',
+  dg: 'DG',
+  dirop: 'DIROP',
+}
+
+function getPendingTasks(fprs, user, collaborators = []) {
+  const fprTasks = fprs.flatMap((fpr) => {
+    if (!fpr.preparation_rh_complete) {
+      return user.role === 'rh'
+        ? [{
+          id: `${fpr.id}-preparation`,
+          action: 'preparation',
+          fpr,
+          task: 'Compléter la préparation RH',
+          context: `${fpr.nom_fpr || fpr.fonction || 'FPR'} · ${fpr.demandeur || 'Demandeur'}`,
+        }]
+        : []
+    }
+
+    if (fpr.signatures_complete) return []
+
+    const steps = getSignatureSteps(fpr)
+    const nextStep = steps.find((step) => !isStepComplete(step, fpr))
+    const expectedSignature = nextStep?.signatures.find(
+      (signature) => signature.role === user.role,
+    )
+    if (!expectedSignature) return []
+    if (
+      user.role === 'demandeur'
+      && fpr.compte_demandeur_id
+      && String(fpr.compte_demandeur_id) !== String(user.id)
+    ) {
+      return []
+    }
+
+    return [{
+      id: `${fpr.id}-${user.role}`,
+      action: 'signature',
+      fpr,
+      task: `Validation attendue — ${roleLabels[user.role]}`,
+      context: `${fpr.nom_fpr || fpr.fonction || 'FPR'} · ${fpr.demandeur || 'Demandeur'}`,
+    }]
+  })
+
+  if (user.role !== 'rh') return fprTasks
+
+  const incompleteHrbp = collaborators.filter(
+    (collaborator) => !String(collaborator.nom_fpr ?? '').trim()
+      || !String(collaborator.date_embauche ?? '').trim(),
+  )
+  const incompleteHro = collaborators.filter(
+    (collaborator) => !isHroAccountComplete(collaborator, fprs),
+  )
+  const collaboratorTasks = []
+  if (incompleteHrbp.length) {
+    collaboratorTasks.push({
+      id: 'rh-collaborators-hrbp',
+      action: 'hrbp',
+      destination: 'collaborator',
+      task: `Rattachements FPR à compléter (${incompleteHrbp.length})`,
+      context: 'Des collaborateurs attendent leur rattachement ou leur date d’embauche.',
+    })
+  }
+  if (incompleteHro.length) {
+    collaboratorTasks.push({
+      id: 'rh-collaborators-hro',
+      action: 'hro',
+      destination: 'collaborator',
+      task: `Comptes HRO à compléter (${incompleteHro.length})`,
+      context: 'Mail Connecteo requis ; login requis pour YAS, OPEN FIELD et MVOLA.',
+    })
+  }
+  return [...fprTasks, ...collaboratorTasks]
+}
+
+function NotificationCenter({ user, onOpenPendingTask }) {
+  const [fprs, setFprs] = useState([])
+  const [collaborators, setCollaborators] = useState([])
+  const [isOpen, setIsOpen] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const pendingTasks = useMemo(
+    () => getPendingTasks(fprs, user, collaborators),
+    [fprs, user, collaborators],
+  )
+  const previousTaskIds = useRef(null)
+
+  useEffect(() => {
+    let active = true
+    let requestController
+
+    async function loadPendingTasks() {
+      requestController?.abort()
+      requestController = new AbortController()
+      try {
+        const responses = await Promise.all([
+          fetch('/api/creation-fpr', { signal: requestController.signal }),
+          ...(user.role === 'rh'
+            ? [fetch('/api/identification-collaborateur', { signal: requestController.signal })]
+            : []),
+        ])
+        const results = await Promise.all(responses.map(readJsonResponse))
+        if (!responses[0].ok) {
+          throw new Error(getApiErrorMessage(results[0].detail, 'Impossible de charger les notifications.'))
+        }
+        if (user.role === 'rh' && !responses[1].ok) {
+          throw new Error(getApiErrorMessage(
+            results[1].detail,
+            'Impossible de charger les tâches de rattachement et HRO.',
+          ))
+        }
+        const result = results[0]
+        const collaboratorResult = user.role === 'rh' ? results[1] : []
+        if (!Array.isArray(result) || !Array.isArray(collaboratorResult)) {
+          throw new Error('Le serveur a renvoyé un format de notifications invalide.')
+        }
+        if (active) {
+          const nextCollaborators = user.role === 'rh' ? collaboratorResult : []
+          const taskIds = new Set(
+            getPendingTasks(result, user, nextCollaborators).map((task) => task.id),
+          )
+          if (
+            previousTaskIds.current
+            && [...taskIds].some((id) => !previousTaskIds.current.has(id))
+          ) {
+            playUiSound()
+          }
+          previousTaskIds.current = taskIds
+          setFprs(result)
+          setCollaborators(nextCollaborators)
+          setLoadError('')
+        }
+      } catch (error) {
+        if (active && error.name !== 'AbortError') {
+          setLoadError(error instanceof Error ? error.message : 'Le chargement des notifications a échoué.')
+        }
+      }
+    }
+
+    const refresh = () => { void loadPendingTasks() }
+    refresh()
+    const intervalId = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('fpr:tasks-changed', refresh)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('fpr:tasks-changed', refresh)
+      requestController?.abort()
+    }
+  }, [user])
+
+  function openPendingTask(task) {
+    playUiSound()
+    setIsOpen(false)
+    onOpenPendingTask(task.destination === 'collaborator'
+      ? { destination: task.destination, action: task.action }
+      : { fprId: task.fpr.id, action: task.action })
+  }
+
+  return (
+    <div className="notification-center">
+      <button
+        type="button"
+        className={`notification-center-toggle${pendingTasks.length > 0 ? ' has-pending' : ''}`}
+        aria-label={`Notifications, ${pendingTasks.length} action${pendingTasks.length === 1 ? '' : 's'} en attente`}
+        aria-expanded={isOpen}
+        onClick={() => {
+          playUiSound()
+          setIsOpen((open) => !open)
+        }}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+          <path d="M10 21h4" />
+        </svg>
+        <span>Notifications</span>
+        {pendingTasks.length > 0 && (
+          <span className="notification-center-count" aria-live="polite">{pendingTasks.length}</span>
+        )}
+      </button>
+
+      {isOpen && (
+        <section className="notification-center-panel" aria-label="Actions en attente">
+          <header>
+            <strong>Actions à effectuer</strong>
+            <span>{pendingTasks.length}</span>
+          </header>
+          {loadError && <p className="notification-center-error" role="alert">{loadError}</p>}
+          {pendingTasks.length ? (
+            <ul>
+              {pendingTasks.map((task) => (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    aria-label={`Suivant : ${task.task}`}
+                    onClick={() => openPendingTask(task)}
+                  >
+                    <strong>
+                      <span>{task.task}</span>
+                      <span className="notification-center-next">Suivant&nbsp; →</span>
+                    </strong>
+                    <span>{task.context}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            !loadError && <p className="notification-center-empty">Aucune action en attente.</p>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
+export default NotificationCenter

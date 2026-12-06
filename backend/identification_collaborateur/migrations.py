@@ -1,0 +1,30 @@
+import psycopg
+
+
+def ensure_identification_collaborateur_schema(database_url: str) -> None:
+    with psycopg.connect(database_url) as connection:
+        with connection.transaction():
+            connection.execute(
+                """
+                ALTER TABLE identification_collaborateur
+                ALTER COLUMN nom_fpr DROP NOT NULL
+                """
+            )
+            connection.execute(
+                """
+                ALTER TABLE identification_collaborateur
+                ADD COLUMN IF NOT EXISTS lieu_delivrance_cin TEXT
+                """
+            )
+            connection.execute(
+                """
+                ALTER TABLE identification_collaborateur
+                ADD COLUMN IF NOT EXISTS mail_yas TEXT
+                """
+            )
+            connection.execute(
+                """
+                ALTER TABLE identification_collaborateur
+                ADD COLUMN IF NOT EXISTS autre_dialecte TEXT
+                """
+            )

@@ -1,0 +1,171 @@
+import { useState } from 'react'
+import { readJsonResponse } from '../../api'
+import { playSuccessSound } from '../../uiFeedback'
+import { SignaturePad } from '../creation_fpr/Formulaire/Formulaire'
+import PasswordInput from './PasswordInput'
+import './ProfileSettings.css'
+import './PasswordInput.css'
+
+function ProfileSettings({ user, onClose, onSaved, onLogout }) {
+  const [displayName, setDisplayName] = useState(user.display_name || '')
+  const [email, setEmail] = useState(user.email || '')
+  const [photo, setPhoto] = useState(user.photo_utilisateur || null)
+  const [signature, setSignature] = useState(user.signature || '')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  function loadPhoto(event) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Choisissez une image PNG, JPEG ou WebP.')
+      input.value = ''
+      return
+    }
+    if (file.size > 2_000_000) {
+      setError('La photo doit faire au maximum 2 Mo.')
+      input.value = ''
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setError('La photo n’a pas pu être lue.')
+        return
+      }
+      setPhoto(reader.result)
+      setError('')
+    }
+    reader.onerror = () => setError('La photo n’a pas pu être lue.')
+    reader.readAsDataURL(file)
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault()
+    setIsSaving(true)
+    setError('')
+    try {
+      const response = await fetch('/api/auth/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          display_name: displayName,
+          email,
+          photo_utilisateur: photo,
+          signature: signature || null,
+          ...(password ? { password } : {}),
+        }),
+      })
+      const result = await readJsonResponse(response)
+      if (!response.ok) throw new Error(result.detail || 'La mise à jour du profil a échoué.')
+      playSuccessSound()
+      onSaved(result)
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Une erreur inattendue s’est produite.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <div className="fpr-profile-backdrop">
+      <section
+        className="fpr-profile-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fpr-profile-title"
+      >
+        <header className="fpr-profile-heading">
+          <div>
+            <span>Mon espace</span>
+            <h2 id="fpr-profile-title">Mon compte</h2>
+            <p>Modifiez vos informations et vos éléments de signature.</p>
+          </div>
+          <button type="button" className="fpr-profile-close" onClick={onClose} aria-label="Fermer">
+            ×
+          </button>
+        </header>
+
+        <form onSubmit={saveProfile}>
+          <div className="fpr-profile-identity">
+            <div className="fpr-profile-avatar">
+              {photo ? <img src={photo} alt="" /> : <span>{displayName.trim().charAt(0).toUpperCase() || '?'}</span>}
+            </div>
+            <div>
+              <strong>{user.username}</strong>
+              <span>{user.role}</span>
+            </div>
+          </div>
+
+          <div className="fpr-profile-fields">
+            <label className="form-field">
+              <span>Nom et prénom</span>
+              <input
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                autoComplete="name"
+                maxLength="255"
+                required
+              />
+            </label>
+            <label className="form-field">
+              <span>Adresse e-mail</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+                maxLength="255"
+                required
+              />
+            </label>
+            <label className="form-field">
+              <span>Photo de profil (PNG, JPEG ou WebP, 2 Mo maximum)</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={loadPhoto} />
+            </label>
+            {photo && (
+              <button className="fpr-profile-remove-photo" type="button" onClick={() => setPhoto(null)}>
+                Supprimer la photo
+              </button>
+            )}
+          </div>
+
+          <div className="fpr-profile-signature">
+            <SignaturePad
+              label="Signature de mon compte"
+              name="profile-signature"
+              value={signature}
+              onChange={(_name, value) => setSignature(value || '')}
+            />
+          </div>
+
+          <label className="form-field fpr-profile-password">
+            <span>Nouveau mot de passe (facultatif, 12 caractères minimum)</span>
+            <PasswordInput
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+              minLength="12"
+            />
+          </label>
+
+          {error && <p className="form-feedback form-error" role="alert">{error}</p>}
+          <footer className="fpr-profile-actions">
+            <button type="button" className="fpr-profile-logout" onClick={onLogout}>
+              Déconnexion
+            </button>
+            <button type="button" className="fpr-profile-cancel" onClick={onClose}>Annuler</button>
+            <button type="submit" disabled={isSaving}>
+              {isSaving ? 'Enregistrement…' : 'Enregistrer mon compte'}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+export default ProfileSettings

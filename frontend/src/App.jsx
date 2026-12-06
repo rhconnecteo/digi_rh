@@ -1,0 +1,232 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Sidebar from './components/Sidebar/Sidebar'
+import WelcomePage from './components/WelcomePage/WelcomePage'
+import CreationFpr from './components/creation_fpr/creation_fpr'
+import IdentificationCollaborateur from './components/creation_fpr/Collaborateurs/Collaborateurs'
+import Recrutement from './components/Recrutement/Recrutement'
+import LoginPage from './components/Auth/LoginPage.jsx'
+import ProfileSettings from './components/Auth/ProfileSettings'
+import NotificationCenter from './components/Notifications/NotificationCenter'
+import OutilsIT from './components/OutilsIT/OutilsIT'
+import TestOutilRetour from './components/TestOutilRetour/TestOutilRetour'
+import { readJsonResponse } from './api'
+import { enableUiSound, playUiSound } from './uiFeedback'
+import './App.css'
+
+const appItems = [
+  'Création FPR',
+  'Recrutement',
+  'Collaborateur',
+  'Création Outils',
+  "Test d'outil et retour",
+]
+const ACTIVE_ITEM_KEY = 'fpr-active-item'
+
+function getAllowedAppItems(role) {
+  if (role === 'collaborateur') return ['Collaborateur']
+  if (role === 'it') return ['Création Outils', "Test d'outil et retour"]
+  const items = role === 'rh'
+    ? appItems
+    : appItems.filter((item) => item !== 'Collaborateur')
+  return role === 'admin'
+    ? items
+    : items.filter((item) => item !== 'Création Outils')
+}
+
+function App() {
+  const [activeItem, setActiveItem] = useState(() => {
+    const savedItem = window.sessionStorage.getItem(ACTIVE_ITEM_KEY)
+    return appItems.includes(savedItem) ? savedItem : 'Création FPR'
+  })
+  const [user, setUser] = useState(null)
+  const [sessionError, setSessionError] = useState('')
+  const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [isCheckingSession, setIsCheckingSession] = useState(true)
+  const [pendingFprTaskRequest, setPendingFprTaskRequest] = useState(null)
+  const [pendingCollaboratorTaskRequest, setPendingCollaboratorTaskRequest] = useState(null)
+  const pendingTaskRequestSequence = useRef(0)
+  const allowedAppItems = user ? getAllowedAppItems(user.role) : appItems
+  const visibleActiveItem = allowedAppItems.includes(activeItem)
+    ? activeItem
+    : allowedAppItems[0]
+
+  const loadSession = useCallback(async () => {
+    setIsCheckingSession(true)
+    setSessionError('')
+    try {
+      const response = await fetch('/api/auth/me')
+      if (response.status === 401) {
+        setUser(null)
+        return
+      }
+      const result = await readJsonResponse(response)
+      if (!response.ok) throw new Error(result.detail || 'La session n’a pas pu être vérifiée.')
+      setUser(result)
+    } catch (error) {
+      setSessionError(error instanceof Error ? error.message : 'Une erreur inattendue s’est produite.')
+    } finally {
+      setIsCheckingSession(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void Promise.resolve().then(loadSession)
+  }, [loadSession])
+
+  useEffect(() => {
+    window.sessionStorage.setItem(ACTIVE_ITEM_KEY, activeItem)
+  }, [activeItem])
+
+  useEffect(() => {
+    const activateAudio = () => enableUiSound()
+    window.addEventListener('pointerdown', activateAudio, { once: true })
+    window.addEventListener('keydown', activateAudio, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', activateAudio)
+      window.removeEventListener('keydown', activateAudio)
+    }
+  }, [])
+
+  function selectAppItem(item) {
+    if (!allowedAppItems.includes(item)) return
+    if (item !== activeItem) playUiSound()
+    if (item !== 'Création FPR') setPendingFprTaskRequest(null)
+    if (item !== 'Collaborateur') setPendingCollaboratorTaskRequest(null)
+    setActiveItem(item)
+  }
+
+  function openPendingTask(taskRequest) {
+    if (taskRequest.destination === 'collaborator') {
+      setPendingFprTaskRequest(null)
+      pendingTaskRequestSequence.current += 1
+      setPendingCollaboratorTaskRequest({
+        ...taskRequest,
+        requestId: pendingTaskRequestSequence.current,
+      })
+      setActiveItem('Collaborateur')
+      return
+    }
+
+    setPendingCollaboratorTaskRequest(null)
+    setActiveItem('Création FPR')
+    pendingTaskRequestSequence.current += 1
+    setPendingFprTaskRequest({
+      ...taskRequest,
+      requestId: pendingTaskRequestSequence.current,
+    })
+  }
+
+  async function logout() {
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' })
+      if (!response.ok) {
+        const result = await readJsonResponse(response)
+        setSessionError(result.detail || 'La déconnexion a échoué.')
+        return
+      }
+      setUser(null)
+      setIsProfileOpen(false)
+      setPendingFprTaskRequest(null)
+      setPendingCollaboratorTaskRequest(null)
+    } catch (error) {
+      setSessionError(error instanceof Error ? error.message : 'La déconnexion a échoué.')
+    }
+  }
+
+  if (isCheckingSession && !user) {
+    return (
+      <main className="fpr-session-loading" role="status">
+        Vérification de votre session…
+      </main>
+    )
+  }
+
+  if (!user) {
+    return (
+      <>
+        {sessionError && (
+          <div className="fpr-session-error" role="alert">
+            <span>{sessionError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSessionError('')
+                loadSession()
+              }}
+            >
+              Réessayer
+            </button>
+          </div>
+        )}
+        <LoginPage
+          onLogin={(loggedInUser) => {
+            setUser(loggedInUser)
+            const userItems = getAllowedAppItems(loggedInUser.role)
+            if (!userItems.includes(activeItem)) setActiveItem(userItems[0])
+            setSessionError('')
+            setIsProfileOpen(false)
+          }}
+        />
+      </>
+    )
+  }
+
+  return (
+    <div className="app-shell">
+      {sessionError && (
+        <div className="fpr-session-error" role="alert">
+          <span>{sessionError}</span>
+          <button type="button" onClick={() => setSessionError('')}>Fermer</button>
+        </div>
+      )}
+      {!['collaborateur', 'it'].includes(user.role) && (
+        <NotificationCenter user={user} onOpenPendingTask={openPendingTask} />
+      )}
+      <Sidebar
+        activeItem={visibleActiveItem}
+        visibleItems={allowedAppItems}
+        onSelect={selectAppItem}
+        user={user}
+        onOpenProfile={() => {
+          playUiSound()
+          setIsProfileOpen(true)
+        }}
+      />
+      {isProfileOpen && (
+        <ProfileSettings
+          user={user}
+          onLogout={logout}
+          onClose={() => setIsProfileOpen(false)}
+          onSaved={(updatedUser) => {
+            setUser(updatedUser)
+            setIsProfileOpen(false)
+            setSessionError('')
+          }}
+        />
+      )}
+      {visibleActiveItem === 'Création FPR' ? (
+        <CreationFpr
+          key={pendingFprTaskRequest?.requestId ?? 'default'}
+          user={user}
+          openPendingTaskRequest={pendingFprTaskRequest}
+        />
+      ) : visibleActiveItem === 'Recrutement' ? (
+        <Recrutement user={user} />
+      ) : visibleActiveItem === 'Collaborateur' ? (
+        <IdentificationCollaborateur
+          key={pendingCollaboratorTaskRequest?.requestId ?? 'default'}
+          user={user}
+          pendingTaskRequest={pendingCollaboratorTaskRequest}
+        />
+      ) : visibleActiveItem === 'Création Outils' ? (
+        <OutilsIT />
+      ) : visibleActiveItem === "Test d'outil et retour" ? (
+        <TestOutilRetour />
+      ) : (
+        <WelcomePage activeItem={visibleActiveItem} />
+      )}
+    </div>
+  )
+}
+
+export default App

@@ -1,0 +1,64 @@
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 6px;
+}
+
+.brand-mark {
+  position: relative;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  box-shadow:
+    0 10px 24px -8px rgba(45, 212, 191, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 350ms ease;
+}
+
+/* Reflet de verre */
+.brand-mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.35), transparent 42%);
+  pointer-events: none;
+}
+
+.sidebar-brand:hover .brand-mark {
+  transform: rotate(-6deg) scale(1.06);
+  box-shadow:
+    0 14px 30px -8px rgba(45, 212, 191, 0.8),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.brand-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.brand-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.brand-wordmark {
+  display: block;
+  width: 142px;
+  max-width: 100%;
+  max-height: 42px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.brand-caption {
+  margin: 6px 0 0;
+  color: #9db4cb;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}

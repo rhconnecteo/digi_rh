@@ -1,0 +1,793 @@
+.recruitment-page {
+  min-width: 0;
+  min-height: 100svh;
+  box-sizing: border-box;
+  flex: 1;
+  position: relative;
+  padding: 28px 22px;
+  background:
+    radial-gradient(60% 50% at 85% 10%, rgba(114, 174, 227, 0.1), transparent 70%),
+    radial-gradient(55% 45% at 10% 95%, rgba(125, 224, 200, 0.12), transparent 70%),
+    #f7f9fc;
+}
+
+.recruitment-top-accent {
+  height: 5px;
+  position: absolute;
+  inset: 0 0 auto;
+  background: linear-gradient(90deg, #7de0c8, #72aee3 40%, #d6b1f8 70%, #7de0c8);
+}
+
+.recruitment-workspace {
+  width: 100%;
+}
+
+.recruitment-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #f7f9fc;
+  box-shadow: 0 10px 18px -18px rgba(24, 54, 80, 0.7);
+}
+
+.recruitment-eyebrow {
+  color: #348d84;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.recruitment-page-header h1 {
+  margin: 7px 0 4px;
+  color: #183650;
+  font-size: clamp(27px, 3vw, 36px);
+  letter-spacing: -0.04em;
+}
+
+.recruitment-page-header p {
+  margin: 0;
+  color: #6b8299;
+  font-size: 13px;
+}
+
+.recruitment-total-badge {
+  min-width: 116px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(98, 143, 181, 0.17);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.recruitment-total-badge strong {
+  color: #218f82;
+  font-size: 24px;
+}
+
+.recruitment-total-badge span {
+  max-width: 65px;
+  color: #6b8299;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.recruitment-view-nav {
+  margin-bottom: 0;
+}
+
+.recruitment-columns {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.75fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.recruitment-list-panel,
+.recruitment-detail-panel {
+  min-width: 0;
+  border: 1px solid rgba(98, 143, 181, 0.17);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 18px 45px rgba(34, 67, 101, 0.07);
+}
+
+.recruitment-list-panel {
+  padding: 18px 14px 13px;
+}
+
+.recruitment-detail-panel {
+  padding: 20px;
+}
+
+.recruitment-list-heading {
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recruitment-list-heading h2 {
+  margin: 0 0 4px;
+  color: #183650;
+  font-size: 16px;
+}
+
+.recruitment-list-heading p {
+  margin: 0;
+  color: #8093a3;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.recruitment-refresh {
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  border: 1px solid #d9e5ed;
+  border-radius: 9px;
+  background: #fff;
+  color: #368a80;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.recruitment-refresh:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.recruitment-search {
+  height: 36px;
+  margin-bottom: 10px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #dfe7ed;
+  border-radius: 9px;
+  color: #69859b;
+}
+
+.recruitment-search > span {
+  font-size: 19px;
+}
+
+.recruitment-search input {
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #183650;
+  font: inherit;
+  font-size: 11px;
+}
+
+.recruitment-load-error {
+  margin: 8px 0;
+  padding: 9px;
+  display: grid;
+  gap: 7px;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #a43731;
+  font-size: 10px;
+}
+
+.recruitment-load-error button {
+  justify-self: start;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.recruitment-list {
+  display: grid;
+  gap: 7px;
+  max-height: 62svh;
+  overflow-y: auto;
+}
+
+.recruitment-list-item {
+  min-width: 0;
+  padding: 9px 8px;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #e6edf2;
+  border-radius: 10px;
+  background: #fff;
+  color: #426078;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.recruitment-list-item:hover,
+.recruitment-list-item.selected {
+  border-color: rgba(52, 165, 149, 0.5);
+  background: #f5fbf9;
+}
+
+.recruitment-list-item-mark {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #e8f4f5;
+  color: #348d84;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.recruitment-list-item-content {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.recruitment-list-item-content strong {
+  overflow: hidden;
+  color: #24455e;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recruitment-list-item-content > span {
+  overflow: hidden;
+  color: #8194a5;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recruitment-list-item-stats {
+  min-width: 30px;
+  display: grid;
+  justify-items: center;
+  color: #348d84;
+}
+
+.recruitment-list-item-stats b {
+  font-size: 13px;
+}
+
+.recruitment-list-item-stats small {
+  font-size: 8px;
+}
+
+.recruitment-state,
+.recruitment-deadline {
+  grid-column: 2 / -1;
+  justify-self: start;
+  padding: 4px 7px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.recruitment-state {
+  background: #eef5f8;
+  color: #54748b;
+}
+
+.state-active {
+  background: #e8f7f1;
+  color: #23845f;
+}
+
+.state-cancelled {
+  background: #fff0ef;
+  color: #b94d45;
+}
+
+.state-closed {
+  background: #edf0ff;
+  color: #5f64ad;
+}
+
+.state-pending {
+  background: #f1f3f5;
+  color: #748393;
+}
+
+.recruitment-deadline {
+  background: #eef7f8;
+  color: #4d8190;
+}
+
+.deadline-soon {
+  background: #fff6e6;
+  color: #9d7227;
+}
+
+.deadline-overdue {
+  background: #fff0ef;
+  color: #b94d45;
+}
+
+.recruitment-list-empty {
+  padding: 28px 10px;
+  color: #8194a5;
+  font-size: 11px;
+  text-align: center;
+}
+
+.recruitment-list-footer {
+  margin: 11px 0 0;
+  color: #92a1ad;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.recruitment-form {
+  display: grid;
+  gap: 19px;
+}
+
+.recruitment-editable-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 19px;
+  border: 0;
+}
+
+.recruitment-editable-fields:disabled .recruitment-field input:disabled,
+.recruitment-editable-fields:disabled .recruitment-field select:disabled,
+.recruitment-editable-fields:disabled .recruitment-field textarea:disabled,
+.recruitment-editable-fields:disabled .channel-numbers input:disabled {
+  background: #f5f7f8;
+  color: #35566e;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.recruitment-readonly-notice {
+  padding: 12px 14px;
+  border: 1px solid #d9def5;
+  border-radius: 9px;
+  background: #f3f4ff;
+  color: #505895;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.recruitment-fpr-info {
+  padding: 16px;
+  border: 1px solid #dcebe7;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #f2faf7, #f8fafc);
+}
+
+.recruitment-info-heading {
+  margin-bottom: 15px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.recruitment-info-symbol {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #ddf2ec;
+  color: #218f82;
+  font-size: 18px;
+}
+
+.recruitment-info-heading small {
+  color: #8297a8;
+  font-size: 9px;
+}
+
+.recruitment-info-heading h2 {
+  margin: 3px 0 0;
+  color: #21445c;
+  font-size: 15px;
+}
+
+.recruitment-fpr-details {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.recruitment-fpr-details > div {
+  min-width: 0;
+}
+
+.recruitment-fpr-details dt {
+  margin-bottom: 3px;
+  color: #8297a8;
+  font-size: 9px;
+}
+
+.recruitment-fpr-details dd {
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: #35566e;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.recruitment-detail-wide {
+  grid-column: 1 / -1;
+}
+
+.recruitment-form-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recruitment-form-section-heading h2,
+.recruitment-channels-heading h3 {
+  margin: 0 0 4px;
+  color: #183650;
+  font-size: 16px;
+}
+
+.recruitment-form-section-heading p,
+.recruitment-channels-heading p {
+  margin: 0;
+  color: #8293a2;
+  font-size: 10px;
+}
+
+.recruitment-status-chip {
+  padding: 6px 9px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.is-active {
+  background: #e8f7f1;
+  color: #23845f;
+}
+
+.is-cancelled {
+  background: #fff0ef;
+  color: #b94d45;
+}
+
+.is-closed {
+  background: #edf0ff;
+  color: #5f64ad;
+}
+
+.recruitment-timing-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.recruitment-field {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  color: #456177;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.recruitment-field b {
+  color: #d36565;
+}
+
+.recruitment-field input,
+.recruitment-field select,
+.recruitment-field textarea {
+  width: 100%;
+  min-height: 37px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #d9e3ec;
+  border-radius: 8px;
+  outline: 0;
+  background: #fff;
+  color: #183650;
+  font: inherit;
+  font-size: 11px;
+}
+
+.recruitment-field input:focus,
+.recruitment-field select:focus,
+.recruitment-field textarea:focus {
+  border-color: #60b9aa;
+  box-shadow: 0 0 0 3px rgba(96, 185, 170, 0.14);
+}
+
+.recruitment-field input[readonly] {
+  border-style: dashed;
+  background: #f3f8f7;
+  color: #347f76;
+}
+
+.recruitment-field textarea {
+  resize: vertical;
+}
+
+.recruitment-channels-heading {
+  margin-bottom: -9px;
+}
+
+.recruitment-channels-heading h3 {
+  font-size: 14px;
+}
+
+.recruitment-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recruitment-channel-card {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #e2eaf0;
+  border-radius: 10px;
+  background: #fff;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.recruitment-channel-card.channel-enabled {
+  border-color: #b9dfd5;
+  background: #fbfefd;
+}
+
+.channel-toggle,
+.cancellation-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #35566e;
+  cursor: pointer;
+}
+
+.channel-toggle input,
+.cancellation-toggle input {
+  position: absolute;
+  opacity: 0;
+}
+
+.channel-check {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1px solid #bfccd6;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.channel-toggle input:checked + .channel-check,
+.cancellation-toggle input:checked + .channel-check {
+  border-color: #239b88;
+  background: #239b88;
+}
+
+.channel-toggle input:checked + .channel-check::after,
+.cancellation-toggle input:checked + .channel-check::after {
+  content: '✓';
+  color: #fff;
+  font-size: 11px;
+}
+
+.channel-toggle input:focus-visible + .channel-check,
+.cancellation-toggle input:focus-visible + .channel-check {
+  outline: 2px solid #238f82;
+  outline-offset: 2px;
+}
+
+.channel-toggle strong {
+  font-size: 10px;
+}
+
+.channel-numbers {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.channel-numbers label {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  color: #8293a2;
+  font-size: 8px;
+}
+
+.channel-numbers input {
+  width: 100%;
+  min-width: 0;
+  height: 31px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid #d9e3ec;
+  border-radius: 7px;
+  color: #35566e;
+  font: inherit;
+  font-size: 10px;
+}
+
+.channel-numbers input:disabled {
+  background: #f5f7f8;
+  color: #9ba9b4;
+}
+
+.recruitment-cancellation {
+  padding: 12px;
+  border: 1px solid #e6eaf0;
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.recruitment-cancellation.cancellation-active {
+  border-color: #f1c7c3;
+  background: #fff8f7;
+}
+
+.cancellation-toggle > span:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.cancellation-toggle strong {
+  color: #694946;
+  font-size: 11px;
+}
+
+.cancellation-toggle small {
+  color: #9a817e;
+  font-size: 9px;
+}
+
+.cancellation-comment {
+  margin: 12px 0 0 24px;
+}
+
+.recruitment-comments-field {
+  margin-top: -7px;
+}
+
+.recruitment-feedback {
+  margin: -7px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.recruitment-error {
+  background: #fff1f0;
+  color: #a43731;
+}
+
+.recruitment-success {
+  background: #edf9f4;
+  color: #237558;
+}
+
+.recruitment-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recruitment-form-actions > span {
+  color: #8293a2;
+  font-size: 9px;
+}
+
+.recruitment-form-actions button {
+  min-height: 40px;
+  padding: 0 16px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(105deg, #218f82, #397fbd);
+  box-shadow: 0 6px 14px rgba(39, 132, 149, 0.18);
+  color: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.recruitment-form-actions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.recruitment-no-selection {
+  min-height: 360px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.recruitment-no-selection > span {
+  color: #65b4a7;
+  font-size: 34px;
+}
+
+.recruitment-no-selection strong {
+  color: #35566e;
+  font-size: 14px;
+}
+
+.recruitment-no-selection p {
+  max-width: 300px;
+  margin: 0;
+  color: #8194a5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1050px) {
+  .recruitment-columns {
+    grid-template-columns: minmax(250px, 0.7fr) minmax(0, 1.3fr);
+  }
+
+  .recruitment-channel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .recruitment-page {
+    min-height: 55svh;
+    padding: 24px 14px;
+  }
+
+  .recruitment-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .recruitment-list {
+    max-height: 320px;
+  }
+
+  .recruitment-fpr-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recruitment-channel-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recruitment-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .recruitment-form-actions button {
+    align-self: center;
+  }
+}

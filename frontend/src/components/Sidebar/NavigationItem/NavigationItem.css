@@ -1,0 +1,186 @@
+.navigation-item {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px 7px 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: #b4c7da;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    transform 180ms ease,
+    border-color 180ms ease;
+}
+
+.navigation-item:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+  transform: translateX(3px);
+}
+
+.navigation-item:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
+/* Barre lumineuse de l'élément actif */
+.navigation-item::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: #5eead4;
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.9);
+  opacity: 0;
+  transform: scaleY(0.4);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.navigation-item.active {
+  color: #fff;
+  border-color: rgba(125, 224, 200, 0.3);
+  background: linear-gradient(90deg, rgba(94, 234, 212, 0.22), rgba(94, 234, 212, 0.05));
+}
+
+.navigation-item.active::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* Tuile d'icône */
+.navigation-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #5eead4;
+  background: rgba(94, 234, 212, 0.1);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.navigation-item:hover .navigation-icon {
+  background: rgba(94, 234, 212, 0.2);
+  transform: scale(1.05);
+}
+
+.navigation-item.active .navigation-icon {
+  color: #06222b;
+  background: linear-gradient(135deg, #5eead4, #38bdf8);
+  border-color: transparent;
+  box-shadow: 0 8px 18px -6px rgba(45, 212, 191, 0.8);
+}
+
+.navigation-label {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* Flèche */
+.navigation-arrow {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  color: #7fa0bd;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.navigation-item:hover .navigation-arrow,
+.navigation-item.active .navigation-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Infobulle (affichée uniquement en mode réduit) */
+.navigation-item[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: calc(100% + 20px);
+  top: 50%;
+  z-index: 30;
+  padding: 9px 14px;
+  border: 1px solid rgba(125, 224, 200, 0.35);
+  border-radius: 10px;
+  background: #0b2038;
+  color: #f1fbf8;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-6px, -50%);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.navigation-item[data-tooltip]:hover::after,
+.navigation-item[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 700px) {
+  .navigation-item {
+    min-height: 50px;
+    padding: 6px 8px;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .navigation-item:hover {
+    transform: none;
+  }
+
+  .navigation-item[data-tooltip]::after {
+    display: none;
+  }
+
+  .navigation-icon {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    border-radius: 9px;
+  }
+
+  .navigation-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .navigation-arrow {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navigation-item,
+  .navigation-item::before,
+  .navigation-item::after,
+  .navigation-icon,
+  .navigation-arrow {
+    transition: none;
+  }
+}

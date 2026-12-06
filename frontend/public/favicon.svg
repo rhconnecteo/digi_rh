@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="recruteo-bg" x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5eead4"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="46" height="46" rx="15" fill="url(#recruteo-bg)"/>
+  <path d="M13 11h10c5.4 0 8.5 2.9 8.5 7.3 0 3.2-1.6 5.5-4.5 6.6l5.5 10.1h-7l-4.7-9H19v9h-6V11Zm6 5v5h3.8c1.8 0 2.7-.8 2.7-2.5s-.9-2.5-2.7-2.5H19Z" fill="#fff"/>
+</svg>

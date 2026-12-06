@@ -1,0 +1,423 @@
+.recruitment-dashboard {
+  display: grid;
+  gap: 18px;
+}
+
+.recruitment-dashboard-heading,
+.recruitment-dashboard-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.recruitment-dashboard-heading h2,
+.recruitment-dashboard-table-heading h3 {
+  margin: 0 0 4px;
+  color: #183650;
+  font-size: 18px;
+}
+
+.recruitment-dashboard-heading p,
+.recruitment-dashboard-table-heading p {
+  margin: 0;
+  color: #8293a2;
+  font-size: 11px;
+}
+
+.recruitment-export-button {
+  min-height: 38px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(105deg, #218f82, #397fbd);
+  color: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.recruitment-export-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.recruitment-export-button > span {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.recruitment-dashboard-filters {
+  padding: 13px;
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+  border: 1px solid #e2eaf0;
+  border-radius: 11px;
+  background: #fbfcfe;
+}
+
+.recruitment-dashboard-filters label {
+  min-width: 150px;
+  display: grid;
+  gap: 5px;
+  color: #6b8299;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.recruitment-dashboard-filters input,
+.recruitment-dashboard-filters select {
+  width: 100%;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid #d9e3ec;
+  border-radius: 7px;
+  background: #fff;
+  color: #183650;
+  font: inherit;
+  font-size: 10px;
+}
+
+.recruitment-dashboard-filters .recruitment-fpr-filter {
+  min-width: 210px;
+  flex: 1 1 210px;
+}
+
+.recruitment-fpr-filter select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recruitment-clear-filter {
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid #d9e3ec;
+  border-radius: 7px;
+  background: #fff;
+  color: #58748a;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.recruitment-filter-count {
+  margin-left: auto;
+  padding-bottom: 8px;
+  color: #72879a;
+  font-size: 9px;
+}
+
+.recruitment-dashboard-error {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #a43731;
+  font-size: 10px;
+}
+
+.recruitment-dashboard-error button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.recruitment-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recruitment-metric-card {
+  min-width: 0;
+  min-height: 105px;
+  padding: 13px 14px;
+  box-sizing: border-box;
+  display: grid;
+  align-content: space-between;
+  gap: 4px;
+  border: 1px solid #e3eaf0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 24px rgba(34, 67, 101, 0.045);
+}
+
+.recruitment-metric-card span {
+  color: #6c8295;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.recruitment-metric-card strong {
+  color: #183650;
+  font-size: 25px;
+  line-height: 1.1;
+}
+
+.recruitment-metric-card small {
+  color: #91a0ad;
+  font-size: 9px;
+}
+
+.recruitment-chart-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e2eaf0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 30px rgba(34, 67, 101, 0.05);
+}
+
+.recruitment-chart-heading {
+  align-items: flex-end;
+  padding: 15px 15px 10px;
+}
+
+.recruitment-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.recruitment-chart-controls label {
+  min-width: 145px;
+  display: grid;
+  gap: 5px;
+  color: #6b8299;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.recruitment-chart-controls select {
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid #d9e3ec;
+  border-radius: 7px;
+  background: #fff;
+  color: #183650;
+  font: inherit;
+  font-size: 10px;
+}
+
+.recruitment-chart-scroll {
+  overflow-x: auto;
+  padding: 0 12px 10px;
+}
+
+.recruitment-chart {
+  width: auto;
+  min-width: 720px;
+  display: block;
+}
+
+.recruitment-chart-gridline {
+  stroke: #e8eef2;
+  stroke-width: 1;
+}
+
+.recruitment-chart-tick,
+.recruitment-chart-label {
+  fill: #71869a;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.recruitment-chart-value {
+  fill: #24455e;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.recruitment-chart-bar {
+  fill: #39a294;
+}
+
+.recruitment-chart-empty {
+  min-height: 210px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: #8194a5;
+  font-size: 11px;
+  text-align: center;
+}
+
+.metric-total { border-top: 3px solid #64a9d8; }
+.metric-open { border-top: 3px solid #53b99d; }
+.metric-progress { border-top: 3px solid #75c5a7; }
+.metric-closed { border-top: 3px solid #8288cf; }
+.metric-cancelled { border-top: 3px solid #e38d83; }
+.metric-overdue { border-top: 3px solid #d96b63; }
+.metric-respected { border-top: 3px solid #61b486; }
+.metric-cvs { border-top: 3px solid #e1ad54; }
+
+.recruitment-dashboard-table-wrap {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e2eaf0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 30px rgba(34, 67, 101, 0.05);
+}
+
+.recruitment-dashboard-table-heading {
+  padding: 15px 15px 12px;
+}
+
+.recruitment-dashboard-table-heading h3 {
+  font-size: 14px;
+}
+
+.recruitment-dashboard-table-scroll {
+  overflow-x: auto;
+}
+
+.recruitment-dashboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.recruitment-dashboard-table th {
+  padding: 10px 12px;
+  background: #f5f8fb;
+  color: #71869a;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.recruitment-dashboard-table td {
+  padding: 10px 12px;
+  border-top: 1px solid #edf1f4;
+  color: #4c6579;
+  font-size: 10px;
+}
+
+.recruitment-dashboard-table td:first-child {
+  min-width: 125px;
+}
+
+.recruitment-dashboard-table td:first-child strong,
+.recruitment-dashboard-table td:first-child small {
+  display: block;
+}
+
+.recruitment-dashboard-table td:first-child strong {
+  color: #24455e;
+  font-size: 10px;
+}
+
+.recruitment-dashboard-table td:first-child small {
+  margin-top: 3px;
+  color: #8a9aa8;
+  font-size: 9px;
+}
+
+.dashboard-status,
+.dashboard-deadline {
+  padding: 4px 7px;
+  display: inline-block;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.status-closed { background: #edf0ff; color: #5f64ad; }
+.status-cancelled { background: #fff0ef; color: #b94d45; }
+.status-progress { background: #e8f7f1; color: #23845f; }
+.status-pending { background: #f1f3f5; color: #748393; }
+.deadline-late { background: #fff0ef; color: #b94d45; }
+.deadline-ok { background: #e8f7f1; color: #23845f; }
+.deadline-none { background: #f1f3f5; color: #748393; }
+
+.dashboard-number {
+  color: #238f80 !important;
+  font-weight: 750;
+}
+
+.dashboard-detail-button {
+  padding: 5px 9px;
+  border: 1px solid #d6e7e5;
+  border-radius: 7px;
+  background: #f5fbf9;
+  color: #287f75;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dashboard-detail-button:hover {
+  border-color: #88c9bd;
+  background: #eaf7f3;
+}
+
+.recruitment-dashboard-empty {
+  padding: 30px 12px !important;
+  color: #8194a5 !important;
+  text-align: center;
+}
+
+@media (max-width: 1000px) {
+  .recruitment-metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .recruitment-dashboard-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .recruitment-dashboard-filters {
+    align-items: stretch;
+  }
+
+  .recruitment-dashboard-filters label {
+    min-width: min(100%, 140px);
+    flex: 1 1 140px;
+  }
+
+  .recruitment-filter-count {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .recruitment-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recruitment-chart-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .recruitment-chart-controls {
+    width: 100%;
+  }
+
+  .recruitment-chart-controls label {
+    flex: 1 1 140px;
+  }
+}

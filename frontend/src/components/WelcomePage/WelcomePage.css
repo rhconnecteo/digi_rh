@@ -1,0 +1,298 @@
+.main-content {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  padding: 32px 24px;
+  background:
+    radial-gradient(60% 50% at 85% 10%, rgba(114, 174, 227, 0.12), transparent 70%),
+    radial-gradient(55% 45% at 10% 95%, rgba(125, 224, 200, 0.14), transparent 70%),
+    #f7f9fc;
+}
+
+/* Quadrillage de points très discret */
+.main-content::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(35, 80, 120, 0.1) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  pointer-events: none;
+}
+
+/* Bandeau supérieur animé */
+.top-accent {
+  width: 100%;
+  height: 5px;
+  position: absolute;
+  top: 0;
+  background: linear-gradient(90deg, #7de0c8, #72aee3 40%, #d6b1f8 70%, #7de0c8);
+  background-size: 200% 100%;
+  animation: accent-flow 9s linear infinite;
+}
+
+@keyframes accent-flow {
+  to { background-position: -200% 0; }
+}
+
+.page-decoration {
+  position: absolute;
+  border: 1px solid rgba(83, 137, 180, 0.13);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.page-decoration-left {
+  width: 360px;
+  height: 360px;
+  top: -184px;
+  left: -155px;
+}
+
+.page-decoration-right {
+  width: 280px;
+  height: 280px;
+  right: -125px;
+  bottom: -140px;
+  box-shadow: 0 0 0 28px rgba(125, 224, 200, 0.05), 0 0 0 57px rgba(125, 224, 200, 0.03);
+}
+
+/* Halos flottants */
+.page-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+}
+
+.page-blob-a {
+  width: 340px;
+  height: 340px;
+  top: 8%;
+  right: 12%;
+  background: rgba(214, 177, 248, 0.3);
+  animation: blob-float 14s ease-in-out infinite;
+}
+
+.page-blob-b {
+  width: 300px;
+  height: 300px;
+  bottom: 6%;
+  left: 10%;
+  background: rgba(125, 224, 200, 0.3);
+  animation: blob-float 17s ease-in-out infinite reverse;
+}
+
+@keyframes blob-float {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(24px, -22px); }
+}
+
+/* ---------- Carte principale ---------- */
+.welcome-panel {
+  position: relative;
+  width: min(720px, 90%);
+  box-sizing: border-box;
+  padding: 62px 56px 34px;
+  border: 1px solid transparent;
+  border-radius: 30px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.82)) padding-box,
+    linear-gradient(135deg, rgba(125, 224, 200, 0.75), rgba(114, 174, 227, 0.3) 50%, rgba(214, 177, 248, 0.65)) border-box;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 34px 70px -24px rgba(34, 67, 101, 0.22),
+    0 10px 26px -10px rgba(34, 67, 101, 0.1);
+  text-align: center;
+  animation: panel-in 550ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Lueur en haut de la carte */
+.welcome-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 90px;
+  border-radius: 0 0 60px 60px;
+  background: radial-gradient(ellipse at top, rgba(125, 224, 200, 0.22), transparent 70%);
+  pointer-events: none;
+}
+
+.welcome-content {
+  position: relative;
+  animation: content-in 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Fil d'Ariane */
+.breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 14px;
+  border: 1px solid rgba(98, 143, 181, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.crumb-root {
+  color: #6294a2;
+}
+
+.crumb-sep {
+  color: #b3c4d3;
+}
+
+.crumb-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #1f7f76;
+}
+
+.crumb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2dd4bf;
+  box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.18);
+}
+
+/* Titre */
+.welcome-panel h1 {
+  margin: 28px 0 18px;
+  color: #183650;
+  font-size: clamp(34px, 4.8vw, 60px);
+  font-weight: 300;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.welcome-panel h1 strong {
+  font-weight: 800;
+  background: linear-gradient(100deg, #1f9d8f 5%, #2f7fd0 60%, #7c5ce0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.welcome-description {
+  max-width: 460px;
+  margin: 0 auto 26px;
+  color: #5b7690;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.welcome-line {
+  width: 48px;
+  height: 3px;
+  margin: 0 auto;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #7de0c8, #72aee3);
+}
+
+/* Bas de carte : date + astuce */
+.welcome-meta {
+  margin-top: 40px;
+  padding-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  border-top: 1px solid rgba(98, 143, 181, 0.15);
+  color: #6b8299;
+  font-size: 12.5px;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.meta-item svg {
+  color: #4aa89c;
+}
+
+.welcome-date {
+  display: inline-block;
+}
+
+.welcome-date::first-letter {
+  text-transform: uppercase;
+}
+
+.meta-sep {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #c3d1de;
+}
+
+.welcome-meta kbd {
+  margin: 0 2px;
+  padding: 2px 7px;
+  border: 1px solid rgba(98, 143, 181, 0.28);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #fff;
+  color: #3d5a75;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes content-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 700px) {
+  .main-content {
+    min-height: 55svh;
+    padding: 24px 12px;
+  }
+
+  .welcome-panel {
+    width: 100%;
+    padding: 40px 20px 26px;
+    border-radius: 24px;
+  }
+
+  .welcome-description {
+    font-size: 14.5px;
+  }
+
+  .welcome-meta {
+    margin-top: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-accent,
+  .page-blob,
+  .welcome-panel,
+  .welcome-content {
+    animation: none;
+  }
+}

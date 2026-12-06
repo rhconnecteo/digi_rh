@@ -1,0 +1,301 @@
+import logging
+import os
+from uuid import UUID
+
+import psycopg
+from fastapi import APIRouter, HTTPException, status
+from psycopg.rows import dict_row
+
+from auth import CurrentUser
+from database import psycopg_connection_url
+from outils_it.schemas import (
+    CollaborateurRetourOutilsResponse,
+    RetourCommentaireRequest,
+    RetourCommentaireResponse,
+)
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/test-outils", tags=["Test d'outil et retour"])
+PRIVILEGED_ROLES = {"admin", "rh", "it"}
+
+FPR_LATERAL_JOIN = """
+    LEFT JOIN LATERAL (
+        SELECT cf.fonction, cf.direction AS rattachement, cf.pole,
+               cf.superieur_hierarchique
+        FROM creation_fpr AS cf
+        WHERE ic.nom_fpr IS NOT NULL
+          AND LOWER(BTRIM(cf.nom_fpr)) = LOWER(BTRIM(ic.nom_fpr))
+        ORDER BY cf.created_at DESC NULLS LAST
+        LIMIT 1
+    ) AS fpr ON TRUE
+"""
+
+MANAGER_ACCESS_CONDITION = """
+    fpr.superieur_hierarchique IS NOT NULL
+    AND (
+        SELECT COUNT(*)
+        FROM utilisateurs AS candidates
+        WHERE candidates.is_active = TRUE
+          AND LOWER(BTRIM(candidates.nom_prenom)) =
+              LOWER(BTRIM(fpr.superieur_hierarchique))
+    ) = 1
+    AND EXISTS (
+        SELECT 1
+        FROM utilisateurs AS manager
+        WHERE manager.id = %s
+          AND manager.is_active = TRUE
+          AND LOWER(BTRIM(manager.nom_prenom)) =
+              LOWER(BTRIM(fpr.superieur_hierarchique))
+    )
+"""
+
+
+def _get_database_url() -> str:
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La variable DATABASE_URL n'est pas configurée.",
+        )
+    return psycopg_connection_url(database_url)
+
+
+def _database_error(error: psycopg.Error, action: str) -> HTTPException:
+    logger.exception("PostgreSQL failed while %s.", action)
+    if isinstance(error, psycopg.OperationalError):
+        return HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La base PostgreSQL est indisponible.",
+        )
+    return HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail=f"{action.capitalize()} a échoué.",
+    )
+
+
+def _ensure_feedback_access(
+    connection,
+    user: dict[str, object],
+    collaborateur_id: UUID,
+) -> None:
+    if user.get("role") in PRIVILEGED_ROLES:
+        return
+
+    authorized = connection.execute(
+        f"""
+        SELECT 1
+        FROM identification_collaborateur AS ic
+        {FPR_LATERAL_JOIN}
+        WHERE ic.id = %s
+          AND ({MANAGER_ACCESS_CONDITION})
+        """,
+        (collaborateur_id, int(user["id"])),
+    ).fetchone()
+    if authorized is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ce collaborateur n’est pas accessible à votre compte.",
+        )
+
+
+@router.get("", response_model=list[CollaborateurRetourOutilsResponse])
+def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsResponse]:
+    try:
+        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+            query = f"""
+                SELECT
+                    ic.id AS collaborateur_id,
+                    ic.matricule_cnto AS matricule,
+                    ic.nom,
+                    ic.prenom,
+                    fpr.fonction,
+                    fpr.rattachement,
+                    fpr.pole,
+                    ic.login,
+                    ic.mail_cnto AS mail_connecteo,
+                    dio.id AS outil_dossier_id,
+                    cat.nom AS outil_nom,
+                    dio.ticket,
+                    dio.statut AS statut_creation,
+                    roi.statut AS retour_outil_statut,
+                    roi.commentaire AS retour_outil_commentaire,
+                    roi.updated_at AS retour_outil_updated_at,
+                    rmc.statut AS retour_mail_statut,
+                    rmc.commentaire AS retour_mail_commentaire,
+                    rmc.updated_at AS retour_mail_updated_at
+                FROM identification_collaborateur AS ic
+                {FPR_LATERAL_JOIN}
+                LEFT JOIN dossiers_it AS d
+                    ON d.collaborateur_id = ic.id
+                LEFT JOIN dossier_it_outils AS dio
+                    ON dio.dossier_id = d.id AND dio.actif = TRUE
+                LEFT JOIN catalogue_outils_it AS cat
+                    ON cat.id = dio.outil_id
+                LEFT JOIN retours_outils_it AS roi
+                    ON roi.dossier_outil_id = dio.id
+                LEFT JOIN retours_mail_connecteo AS rmc
+                    ON rmc.collaborateur_id = ic.id
+                WHERE TRUE
+            """
+            parameters: tuple[object, ...] = ()
+            if user.get("role") not in PRIVILEGED_ROLES:
+                query += f" AND ({MANAGER_ACCESS_CONDITION})"
+                parameters = (int(user["id"]),)
+
+            rows = connection.execute(
+                query + " ORDER BY ic.nom ASC, ic.prenom ASC, cat.nom ASC",
+                parameters,
+            ).fetchall()
+    except HTTPException:
+        raise
+    except psycopg.Error as error:
+        raise _database_error(error, "la récupération des retours outils") from error
+
+    collaborators: dict[UUID, dict[str, object]] = {}
+    for row in rows:
+        collaborator_id = row["collaborateur_id"]
+        collaborator = collaborators.get(collaborator_id)
+        if collaborator is None:
+            collaborator = {
+                "id": collaborator_id,
+                "matricule": row["matricule"],
+                "nom": row["nom"],
+                "prenom": row["prenom"],
+                "fonction": row["fonction"],
+                "rattachement": row["rattachement"],
+                "pole": row["pole"],
+                "login": row["login"],
+                "mail_connecteo": row["mail_connecteo"],
+                "outils": [],
+                "retour_mail_connecteo": None,
+            }
+            collaborators[collaborator_id] = collaborator
+
+        if row["retour_mail_statut"] is not None:
+            collaborator["retour_mail_connecteo"] = {
+                "statut": row["retour_mail_statut"],
+                "commentaire": row["retour_mail_commentaire"],
+                "updated_at": row["retour_mail_updated_at"],
+            }
+
+        if row["outil_dossier_id"] is not None:
+            tool_feedback = None
+            if row["retour_outil_statut"] is not None:
+                tool_feedback = {
+                    "statut": row["retour_outil_statut"],
+                    "commentaire": row["retour_outil_commentaire"],
+                    "updated_at": row["retour_outil_updated_at"],
+                }
+            collaborator["outils"].append(
+                {
+                    "id": row["outil_dossier_id"],
+                    "nom": row["outil_nom"],
+                    "ticket": row["ticket"],
+                    "statut_creation": row["statut_creation"],
+                    "retour": tool_feedback,
+                }
+            )
+
+    return [
+        CollaborateurRetourOutilsResponse(**collaborator)
+        for collaborator in collaborators.values()
+    ]
+
+
+@router.put(
+    "/{collaborateur_id}/outils/{outil_dossier_id}",
+    response_model=RetourCommentaireResponse,
+)
+def save_tool_feedback(
+    collaborateur_id: UUID,
+    outil_dossier_id: UUID,
+    payload: RetourCommentaireRequest,
+    user: CurrentUser,
+) -> RetourCommentaireResponse:
+    try:
+        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+            with connection.transaction():
+                _ensure_feedback_access(connection, user, collaborateur_id)
+                assignment = connection.execute(
+                    """
+                    SELECT dio.id
+                    FROM dossier_it_outils AS dio
+                    JOIN dossiers_it AS d ON d.id = dio.dossier_id
+                    WHERE dio.id = %s
+                      AND d.collaborateur_id = %s
+                      AND dio.actif = TRUE
+                    FOR UPDATE OF dio
+                    """,
+                    (outil_dossier_id, collaborateur_id),
+                ).fetchone()
+                if assignment is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail="Cet outil n’est pas associé à ce collaborateur.",
+                    )
+
+                row = connection.execute(
+                    """
+                    INSERT INTO retours_outils_it (
+                        dossier_outil_id, statut, commentaire, updated_by
+                    )
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (dossier_outil_id) DO UPDATE SET
+                        statut = EXCLUDED.statut,
+                        commentaire = EXCLUDED.commentaire,
+                        updated_by = EXCLUDED.updated_by,
+                        updated_at = NOW()
+                    RETURNING statut, commentaire, updated_at
+                    """,
+                    (
+                        outil_dossier_id,
+                        payload.statut,
+                        payload.commentaire,
+                        int(user["id"]),
+                    ),
+                ).fetchone()
+    except HTTPException:
+        raise
+    except psycopg.Error as error:
+        raise _database_error(error, "l’enregistrement du retour outil") from error
+    return RetourCommentaireResponse(**row)
+
+
+@router.put(
+    "/{collaborateur_id}/mail-connecteo",
+    response_model=RetourCommentaireResponse,
+)
+def save_mail_feedback(
+    collaborateur_id: UUID,
+    payload: RetourCommentaireRequest,
+    user: CurrentUser,
+) -> RetourCommentaireResponse:
+    try:
+        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+            with connection.transaction():
+                _ensure_feedback_access(connection, user, collaborateur_id)
+                row = connection.execute(
+                    """
+                    INSERT INTO retours_mail_connecteo (
+                        collaborateur_id, statut, commentaire, updated_by
+                    )
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (collaborateur_id) DO UPDATE SET
+                        statut = EXCLUDED.statut,
+                        commentaire = EXCLUDED.commentaire,
+                        updated_by = EXCLUDED.updated_by,
+                        updated_at = NOW()
+                    RETURNING statut, commentaire, updated_at
+                    """,
+                    (
+                        collaborateur_id,
+                        payload.statut,
+                        payload.commentaire,
+                        int(user["id"]),
+                    ),
+                ).fetchone()
+    except HTTPException:
+        raise
+    except psycopg.Error as error:
+        raise _database_error(error, "l’enregistrement du retour e-mail") from error
+    return RetourCommentaireResponse(**row)
