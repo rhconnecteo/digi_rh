@@ -200,3 +200,13 @@
 .photo-login-panel .wp-submit:active{transform:translateY(2px);box-shadow:inset 4px 4px 8px #003d3655}
 @media(min-width:761px){.photo-login-scene{background-size:contain;background-position:center}.wp-login.photo-login{background:#b7a58e}.photo-login-panel .wp-form{max-width: min(550px,38vw)}}
 @media(max-width:760px){.photo-login-scene{background-size:cover;background-position:25% top}.photo-login-panel .wp-form{border-radius:30px}}
+
+/* Full-width ambient photo extension, with intact foreground framing. */
+.wp-login.photo-login .photo-login-scene{background-color:#b7a58e;overflow:hidden}
+@media(min-width:761px){
+.photo-login-scene::before{content:"";position:absolute;inset:-24px;background-image:inherit;background-size:cover;background-position:center;filter:blur(22px);z-index:-1}
+.wp-login.photo-login .photo-login-scene{overflow:visible;background-color:transparent;background-size:contain;background-repeat:no-repeat}
+.photo-login-scene::before{z-index:-2}
+}
+.photo-login-panel .wp-form{background:linear-gradient(145deg,rgba(249,248,239,.79),rgba(231,237,223,.73));backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border:1px solid #ffffffa0;box-shadow:inset 7px 7px 16px #ffffff70,inset -8px -8px 20px #b8c8b150,0 20px 40px #263d3540}
+.photo-login-panel .wp-form input{background:rgba(245,248,240,.88)}
