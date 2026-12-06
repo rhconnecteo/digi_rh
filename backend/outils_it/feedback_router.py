@@ -8,6 +8,7 @@ from creation_fpr.notifications import send_application_notification, EmailConfi
 from psycopg.rows import dict_row
 
 from auth import CurrentUser
+from outils_it.router import _tool_deadline
 from database import psycopg_connection_url
 from outils_it.schemas import (
     CollaborateurRetourOutilsResponse,
@@ -132,6 +133,7 @@ def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsRespo
                     ic.matricule_cnto AS matricule,
                     ic.nom,
                     ic.prenom,
+                    ic.date_embauche, ic.nom_fpr, d.ne_pas_creer_outils,
                     fpr.fonction,
                     fpr.rattachement,
                     fpr.pole,
@@ -185,6 +187,10 @@ def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsRespo
                 "matricule": row["matricule"],
                 "nom": row["nom"],
                 "prenom": row["prenom"],
+                "date_embauche": row["date_embauche"],
+                "nom_fpr": row["nom_fpr"],
+                "date_deadline": _tool_deadline(row["date_embauche"]),
+                "aucun_outil_requis": bool(row["ne_pas_creer_outils"]),
                 "fonction": row["fonction"],
                 "rattachement": row["rattachement"],
                 "pole": row["pole"],
