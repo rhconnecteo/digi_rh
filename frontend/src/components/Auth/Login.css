@@ -188,3 +188,15 @@
 .photo-login-panel .wp-form{width:82%;max-width:550px;height:auto;max-height:none;margin:0 8% 0 0;padding:clamp(18px,4vh,40px) clamp(20px,3vw,44px) clamp(32px,7vh,65px);background:linear-gradient(145deg,#fffdf3e8,#e6edcfda);backdrop-filter:blur(18px);border:2px solid #fff5d9;box-shadow:0 0 18px #fff1c4a0,0 20px 45px #173e3340}
 @media(max-width:760px){.wp-login.photo-login{grid-template-columns:1fr;grid-template-rows:1fr}.photo-login-panel{grid-column:1;grid-row:1}.photo-login-panel .wp-form{width:min(100%,420px);margin:0}.photo-login-scene{background-position:center}}
 @media(max-height:480px){.wp-login.photo-login{height:auto;min-height:100dvh;overflow:visible}}
+
+/* Claymorphism — preserve the complete photograph on wide screens. */
+.wp-login.photo-login{background:#d6c4ae;box-sizing:border-box}
+.photo-login-scene{background-size:contain;background-position:center;background-color:#d6c4ae}
+.photo-login-panel .wp-form{background:linear-gradient(145deg,#f9f8ef,#e7eddf);backdrop-filter:none;border:1px solid #fff9;border-radius:42px;box-shadow:inset 7px 7px 16px #ffffffb0,inset -8px -8px 20px #b8c8b180,0 20px 40px #263d3540; padding-bottom:clamp(22px,4vh,42px)}
+.photo-login-panel .wp-form:before,.photo-login-panel .wp-form:after{display:none}
+.photo-login-panel .wp-form input{background:#edf0e8;border:1px solid #dfe6da;border-radius:20px;box-shadow:inset 4px 4px 9px #bfcbbd80,inset -4px -4px 9px #fff}
+.photo-login-panel .wp-form input:focus{background:#f5f8f0;box-shadow:inset 3px 3px 8px #bfcbbd80,0 0 0 3px #07977b40}
+.photo-login-panel .wp-submit{border-radius:20px;background:linear-gradient(145deg,#14977c,#08604f);box-shadow:inset 3px 3px 7px #ffffff35,inset -4px -5px 9px #003d3655,0 7px 15px #075c4b40}
+.photo-login-panel .wp-submit:active{transform:translateY(2px);box-shadow:inset 4px 4px 8px #003d3655}
+@media(min-width:761px){.photo-login-scene{background-size:contain;background-position:center}.wp-login.photo-login{background:#b7a58e}.photo-login-panel .wp-form{max-width: min(550px,38vw)}}
+@media(max-width:760px){.photo-login-scene{background-size:cover;background-position:25% top}.photo-login-panel .wp-form{border-radius:30px}}
