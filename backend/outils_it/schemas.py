@@ -120,6 +120,10 @@ class OutilRetourResponse(BaseModel):
 
 
 class CollaborateurRetourOutilsResponse(BaseModel):
+    date_embauche: date | None = None
+    nom_fpr: str | None = None
+    date_deadline: date | None = None
+    aucun_outil_requis: bool = False
     id: UUID
     matricule: str | None = None
     nom: str | None = None
