@@ -1,0 +1,44 @@
+:root{font-family:var(--font-body);color:var(--ink);background:var(--bg);accent-color:var(--accent)}
+body{background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font-family:var(--font-body)!important}
+:where(button,a,input,select,textarea):focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px!important}
+#root>.app-shell{background:var(--bg);color:var(--ink);min-height:100svh;zoom:1}
+.app-shell>main{flex:1 1 0;min-width:0;background:transparent!important;color:var(--ink);padding:24px 24px 32px 0}
+.app-shell h1,.wp-form h2,.welcome-panel h1{font-family:var(--font-title)!important;font-weight:600!important;font-size:clamp(36px,3.7vw,54px)!important;letter-spacing:-.03em;line-height:1.1;color:var(--ink)!important}
+.app-shell h1 em,.wp-form h2 em{color:var(--accent);font-style:italic}
+.app-shell h2,.app-shell h3{font-family:var(--font-title);color:var(--ink);letter-spacing:-.02em}
+.app-shell :is(.creation-fpr-panel,.recruitment-detail-panel,.recruitment-list-panel,.recruitment-chart-panel,.recruitment-dashboard-table-wrap,.recruitment-dashboard-filters,.outils-it-panel,.it-chart-card,.test-outil-toolbar,.test-outil-table-wrap,.test-outil-dialog,.collaborators-table-wrap,.fpr-table-wrap,.fpr-signing-panel,.welcome-panel,.fpr-users-table-wrap,.v360-layout>aside,.v360-layout>section){background:var(--surface)!important;border:0!important;border-radius:var(--radius-card)!important;box-shadow:var(--card)!important;padding:24px}
+.app-shell :is(.recruitment-metric-grid,.outils-it-metrics,.v360-kpis,.recruitment-metrics){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric,.v360-kpis>div){position:relative;background:var(--mint-card)!important;color:var(--ink)!important;border:0!important;border-radius:var(--radius-kpi)!important;box-shadow:var(--clay-large)!important;padding:22px;min-width:0}
+.app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric,.v360-kpis>div):nth-child(4n+2){background:var(--sky)!important}
+.app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric,.v360-kpis>div):nth-child(4n+3){background:var(--lilac)!important}
+.app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric,.v360-kpis>div):nth-child(4n+4){background:var(--amber)!important}
+.app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric,.v360-kpis>div) strong{font:600 50px/1.1 var(--font-title)!important;color:var(--ink)!important}
+.app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric,.v360-kpis>div) :is(span,small){color:var(--ink-mid);font-weight:700;font-size:14px}
+.app-shell :is(.metric-icon){background:#ffffff99;border-radius:var(--radius-icon);color:var(--ink)}
+.app-shell :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea),.wp-form>input,.wp-form .password-input-wrap{background:var(--bg)!important;color:var(--ink)!important;border:0!important;border-radius:20px!important;box-shadow:var(--inset)!important;padding:14px 16px;max-width:100%}
+.app-shell input::placeholder,.wp-form input::placeholder{color:var(--ink-soft);opacity:1}
+.wp-form .password-input-wrap input{background:transparent!important;box-shadow:none!important;border:0!important}
+.app-shell :is(.workspace-section-nav,.outils-it-tabs,.nav-group-tabs,.collaborator-tabs,.collaborator-detail-tabs){background:transparent;border:0;box-shadow:none;gap:8px}
+.app-shell :is(.workspace-section-tab,.outils-it-tabs button,.creation-fpr-tab,.collaborator-tab,.collaborator-detail-tab,.v360 nav button){border:0!important;border-radius:var(--radius-pill)!important;background:var(--bg)!important;color:var(--ink)!important;box-shadow:4px 4px 9px rgba(31,42,68,.1),inset 2px 2px 4px #fff;font-weight:600;padding:10px 16px}
+.app-shell :is(.workspace-section-tab.active,.outils-it-tabs button.is-active,.creation-fpr-tab.active,.collaborator-tab.active,.collaborator-detail-tab.active,.v360 nav button.selected){background:var(--ink)!important;color:white!important;box-shadow:var(--card)}
+.app-shell :is(.v360 aside button,.v360 article,.outils-it-tool-card,.outils-it-catalog-card,.test-outil-card,.recruitment-channel-card){background:#F4F6FB;border:0;border-radius:var(--radius-list);color:var(--ink)}
+.app-shell .v360 aside button.selected{background:var(--mint-card);box-shadow:var(--clay)}
+.app-shell .v360 aside button strong{font:600 17px var(--font-title)}
+.app-shell :is(.v360 header button,.test-outil-refresh,.outils-it-table button){background:var(--surface);color:var(--ink);border:0;border-radius:var(--radius-pill);box-shadow:var(--clay);padding:12px 18px}
+.app-shell :is(.test-outil-save,.recruitment-form-actions button,.collaborator-form-actions button),.wp-submit{background:var(--ink)!important;color:white!important;border:0;border-radius:var(--radius-pill)!important}
+.app-shell :is(.outils-it-status,.project-status,.dashboard-status,.dashboard-deadline,.recruitment-status-chip){border-radius:var(--radius-pill);font-size:13px;font-weight:700}
+.app-shell :is(.outils-it-status.is-done,.status-closed){background:var(--mint);color:#14503F}
+.app-shell :is(.outils-it-status.is-new,.status-pending,.status-progress){background:var(--butter);color:var(--butter-ink)}
+.app-shell :is(.outils-it-status.is-late,.status-cancelled,.test-outil-alert.is-error){background:var(--peach);color:#7A310C}
+.app-shell table th{background:var(--bg);color:var(--ink);font-weight:700}
+.app-shell table td{color:var(--ink-mid)}
+.app-shell table tbody tr:hover{background:var(--mint-card)}
+.app-shell .v360{background:transparent}.v360 p,.v360 small,.v360 dt{color:var(--ink-soft)}.v360-fields>div{background:var(--bg);border-radius:var(--radius-list)}
+.notification-center .notification-center-toggle,.notification-center .notification-center-toggle.has-pending{background:var(--ink);color:white;border:0;border-radius:var(--radius-pill);box-shadow:var(--card);padding:12px 20px;font-size:14px}
+.notification-center .notification-center-panel{background:var(--surface);border:0;border-radius:var(--radius-card);box-shadow:var(--card);bottom:58px}
+.notification-center-panel li span,.notification-center-panel>header span{color:var(--ink-soft)}
+.wp-login .wp-form{font-family:var(--font-body);background:var(--surface);color:var(--ink);border-radius:var(--radius-card);box-shadow:var(--card)}
+.wp-login .wp-form label,.wp-login .wp-intro{color:var(--ink-mid)}
+@media(max-width:799px){#root>.app-shell{display:block}.app-shell>main{padding:16px}.app-shell h1{font-size:36px!important}.app-shell :is(.creation-fpr-panel,.recruitment-detail-panel,.recruitment-list-panel,.outils-it-panel,.v360-layout>aside,.v360-layout>section){padding:16px}.app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric,.v360-kpis>div) strong{font-size:38px!important}}
+@media(max-width:420px){.app-shell :is(.recruitment-metric-grid,.outils-it-metrics,.v360-kpis,.recruitment-metrics){grid-template-columns:1fr}}
