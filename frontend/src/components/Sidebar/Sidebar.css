@@ -291,3 +291,10 @@
     animation: none;
   }
 }
+
+/* Welcome+ — dimensions cohérentes et accès clavier. */
+.sidebar{--sb-width:clamp(230px,19vw,290px);--sb-width-collapsed:76px;--sb-accent:#7bf1d6;--sb-accent-strong:#39c5ad;padding-top:24px}
+.sidebar-bg{background:radial-gradient(120% 58% at 0 0,rgba(38,191,166,.16),transparent 58%),linear-gradient(170deg,#103b50,#092638 65%,#081c2e)}
+.sidebar-toggle:focus-visible,.sidebar .navigation-item:focus-visible{outline:3px solid #b0f8e8;outline-offset:3px}
+.sidebar-scroll{scrollbar-color:rgba(125,224,200,.45) transparent}
+@media(max-width:700px){.sidebar{width:100%;height:auto;position:relative;padding:18px 16px 14px}}
