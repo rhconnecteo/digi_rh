@@ -123,3 +123,6 @@
  .app-shell .sidebar{height:calc(100svh / .9)}
  .app-shell .workspace-sticky-header{margin-bottom:15px}
 }
+
+@media(min-width:701px){#root > .app-shell{zoom:0.9!important;width:100%;min-height:calc(100svh / .9)}#root > .app-shell > main{flex:1 1 0;min-width:0}#root > .app-shell > .sidebar{--sb-width:190px;--sb-width-collapsed:60px} .app-shell [class$="-eyebrow"],.app-shell .brand-caption{display:none!important}}
+.app-shell [class$="-eyebrow"],.app-shell .brand-caption{display:none!important}
