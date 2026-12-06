@@ -260,6 +260,8 @@ def ensure_auth_schema(database_url: str) -> None:
         )
         connection.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS registration_status TEXT NOT NULL DEFAULT 'approved'")
         connection.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS registration_matricule TEXT")
+        connection.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS matricule TEXT")
+        connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS utilisateurs_matricule_unique ON utilisateurs (UPPER(BTRIM(matricule))) WHERE matricule IS NOT NULL")
         _migrate_legacy_users(connection)
 
         user_count = connection.execute(
@@ -272,6 +274,9 @@ def ensure_auth_schema(database_url: str) -> None:
                 "FPR_ADMIN_USERNAME et FPR_ADMIN_PASSWORD doivent être définis ensemble."
             )
         if admin_username:
+            admin_matricule = os.getenv("FPR_ADMIN_MATRICULE", "").strip().upper()
+            if not admin_matricule:
+                raise RuntimeError("Définissez FPR_ADMIN_MATRICULE dans la configuration du backend.")
             if len(admin_password) < 12:
                 raise RuntimeError("FPR_ADMIN_PASSWORD doit contenir au moins 12 caractères.")
             if not re.fullmatch(r"[A-Za-z0-9._-]{3,80}", admin_username):
@@ -286,9 +291,9 @@ def ensure_auth_schema(database_url: str) -> None:
             connection.execute(
                 """
                 INSERT INTO utilisateurs (
-                    nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash
+                    nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash, matricule
                 )
-                VALUES (%s, %s, %s, 'admin', %s)
+                VALUES (%s, %s, %s, 'admin', %s, %s)
                 ON CONFLICT (nom_utilisateur) DO NOTHING
                 """,
                 (
@@ -296,8 +301,10 @@ def ensure_auth_schema(database_url: str) -> None:
                     admin_email,
                     f"Administrateur FPR [{admin_username}]",
                     _hash_password(admin_password),
+                    admin_matricule,
                 ),
             )
+            connection.execute("UPDATE utilisateurs SET matricule = %s WHERE nom_utilisateur = %s AND role = 'admin' AND matricule IS NULL", (admin_matricule, admin_username))
             bootstrap_admin = connection.execute(
                 "SELECT role FROM utilisateurs WHERE nom_utilisateur = %s",
                 (admin_username,),
@@ -315,6 +322,7 @@ def ensure_auth_schema(database_url: str) -> None:
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    matricule: str = Field(min_length=1, max_length=80)
 
     username: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=1, max_length=128)
@@ -326,6 +334,7 @@ class CreateUserRequest(BaseModel):
     username: str = Field(min_length=3, max_length=255)
     email: str = Field(min_length=3, max_length=255)
     display_name: str = Field(min_length=1, max_length=255)
+    matricule: str | None = Field(default=None, max_length=80)
     role: FprRole
     password: str = Field(min_length=12, max_length=128)
     poles: list[str] = Field(default_factory=list, max_length=len(AUTHORIZED_POLES))
@@ -357,7 +366,9 @@ class CreateUserRequest(BaseModel):
 
 
 class UpdateUserRequest(BaseModel):
+    role: FprRole | None = None
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    matricule: str | None = Field(default=None, max_length=80)
 
     password: str | None = Field(default=None, min_length=12, max_length=128)
     is_active: bool | None = None
@@ -534,6 +545,7 @@ def _public_user(user: dict[str, object]) -> dict[str, object]:
         "is_active": user["is_active"],
         "registration_status": user.get("registration_status", "approved"),
         "registration_matricule": user.get("registration_matricule"),
+        "matricule": user.get("matricule"),
         "photo_utilisateur": user.get("photo_utilisateur"),
         "signature": user.get("signature"),
         "poles": _parse_user_poles(user.get("poles", user.get("pole"))),
@@ -603,11 +615,11 @@ def login(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
                     email, role, pole, mot_de_passe_hash AS password_hash,
-                    is_active, session_version, photo_utilisateur, signature, registration_status
+                    is_active, session_version, photo_utilisateur, signature, registration_status, matricule
                 FROM utilisateurs
-                WHERE nom_utilisateur = %s
+                WHERE nom_utilisateur = %s AND UPPER(BTRIM(COALESCE(matricule, CASE WHEN registration_status = 'pending' THEN registration_matricule END))) = %s
                 """,
-                (payload.username,),
+                (payload.username, payload.matricule.upper()),
             ).fetchone()
     except psycopg.OperationalError as error:
         raise HTTPException(
@@ -618,7 +630,7 @@ def login(
     if user is None or not _verify_password(payload.password, user["password_hash"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Identifiant ou mot de passe invalide.",
+            detail="Matricule, nom d’utilisateur ou mot de passe incorrect.",
         )
     if not user["is_active"]:
         raise HTTPException(
@@ -668,7 +680,7 @@ def current_user(user: CurrentUser) -> dict[str, object]:
             profile = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
-                    email, role, is_active, photo_utilisateur, signature, pole
+                    email, role, is_active, photo_utilisateur, signature, pole, matricule
                 FROM utilisateurs
                 WHERE id = %s AND is_active = TRUE
                 """,
@@ -717,6 +729,14 @@ def update_profile(
     values.append(user["id"])
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+            target = connection.execute("SELECT role, pole, matricule, registration_matricule FROM utilisateurs WHERE id = %s FOR UPDATE", (user_id,)).fetchone()
+            if target and _normalize_role(target["role"]) == "admin" and (payload.role is not None or payload.is_active is False):
+                raise HTTPException(status_code=400, detail="Le rôle et l’activation administrateur sont protégés.")
+            if target and (payload.role is not None or payload.poles is not None or payload.registration_status == "approved"):
+                effective_role = payload.role or _normalize_role(target["role"])
+                effective_poles = payload.poles if payload.poles is not None else _parse_user_poles(target["pole"])
+                if effective_role not in {"admin", "collaborateur", "it"} and not effective_poles:
+                    raise HTTPException(status_code=422, detail="Attribuez au moins un pôle.")
             updated = connection.execute(
                 f"""
                 UPDATE utilisateurs
@@ -757,7 +777,7 @@ def list_users(user: CurrentUser) -> list[dict[str, object]]:
             users = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
-                    email, role, is_active, pole, registration_status, registration_matricule
+                    email, role, is_active, pole, registration_status, registration_matricule, matricule
                 FROM utilisateurs
                 ORDER BY role, nom_utilisateur
                 """
@@ -784,11 +804,11 @@ def create_user(payload: CreateUserRequest, user: CurrentUser) -> dict[str, obje
             created = connection.execute(
                 """
                 INSERT INTO utilisateurs (
-                    nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash, pole
+                    nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash, pole, matricule
                 )
-                VALUES (%s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING id, nom_utilisateur AS username, email,
-                    nom_prenom AS display_name, role, is_active, pole
+                    nom_prenom AS display_name, role, is_active, pole, matricule
                 """,
                 (
                     payload.username,
@@ -797,12 +817,13 @@ def create_user(payload: CreateUserRequest, user: CurrentUser) -> dict[str, obje
                     payload.role,
                     _hash_password(payload.password),
                     json.dumps(payload.poles, ensure_ascii=False),
+                    (payload.matricule or "").strip().upper() or None,
                 ),
             ).fetchone()
     except psycopg.errors.UniqueViolation as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Le nom d'utilisateur, l'adresse e-mail ou le nom complet existe déjà.",
+            detail="Le matricule, le nom d’utilisateur, l’adresse e-mail ou le nom complet existe déjà.",
         ) from error
     except psycopg.OperationalError as error:
         raise HTTPException(
@@ -834,6 +855,14 @@ def update_user(
         )
     updates = []
     values: list[object] = []
+    if payload.role is not None:
+        if user["id"] == user_id or payload.role == "admin":
+            raise HTTPException(status_code=400, detail="Modification du rôle administrateur interdite.")
+        updates.append("role = %s")
+        values.append(payload.role)
+    if "matricule" in payload.model_fields_set:
+        updates.append("matricule = %s")
+        values.append((payload.matricule or "").strip().upper() or None)
     if payload.password is not None:
         updates.append("mot_de_passe_hash = %s")
         values.append(_hash_password(payload.password))
@@ -841,6 +870,8 @@ def update_user(
         if payload.is_active is not None or user["id"] == user_id:
             raise HTTPException(status_code=400, detail="Décision invalide.")
         updates.extend(["registration_status = %s", "is_active = %s", "session_version = session_version + 1"])
+        if payload.registration_status == "approved" and "matricule" not in payload.model_fields_set:
+            updates.append("matricule = COALESCE(matricule, UPPER(BTRIM(registration_matricule)))")
         values.extend([payload.registration_status, payload.registration_status == "approved"])
     if payload.is_active is not None:
         updates.append("is_active = %s")
@@ -848,7 +879,7 @@ def update_user(
     if payload.poles is not None:
         updates.append("pole = %s")
         values.append(json.dumps(payload.poles, ensure_ascii=False))
-    if payload.password is not None or payload.is_active is not None:
+    if payload.registration_status is None and (payload.password is not None or payload.is_active is not None or payload.role is not None or payload.poles is not None or "matricule" in payload.model_fields_set):
         updates.append("session_version = session_version + 1")
     if not updates:
         raise HTTPException(
@@ -864,10 +895,12 @@ def update_user(
                 SET {", ".join(updates)}
                 WHERE id = %s AND (registration_status = 'approved' OR %s) AND (NOT %s OR registration_status = 'pending')
                 RETURNING id, nom_utilisateur AS username, email,
-                    nom_prenom AS display_name, role, is_active, session_version, pole, registration_status, registration_matricule
+                    nom_prenom AS display_name, role, is_active, session_version, pole, registration_status, registration_matricule, matricule
                 """,
                 values,
             ).fetchone()
+    except psycopg.errors.UniqueViolation as error:
+        raise HTTPException(status_code=409, detail="Ce matricule est déjà attribué.") from error
     except psycopg.OperationalError as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -949,6 +982,8 @@ def delete_user(user_id: int, user: CurrentUser) -> dict[str, object]:
 
 
 class RegistrationRequest(BaseModel):
+    role: FprRole = "collaborateur"
+    poles: list[str] = Field(default_factory=list, max_length=len(AUTHORIZED_POLES))
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9._-]+$")
     email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -959,17 +994,22 @@ class RegistrationRequest(BaseModel):
 
 @router.post("/register", status_code=201)
 def register(payload: RegistrationRequest) -> dict[str, str]:
+    if payload.role == "admin":
+        raise HTTPException(status_code=422, detail="Ce rôle ne peut pas être demandé.")
+    poles = _normalize_poles(payload.poles)
+    if payload.role not in {"collaborateur", "it"} and not poles:
+        raise HTTPException(status_code=422, detail="Choisissez au moins un pôle.")
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
             connection.execute(
                 """
                 INSERT INTO utilisateurs
                     (nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash,
-                     is_active, registration_status, registration_matricule)
-                VALUES (%s, %s, %s, 'collaborateur', %s, FALSE, 'pending', %s)
+                     is_active, registration_status, registration_matricule, pole)
+                VALUES (%s, %s, %s, %s, %s, FALSE, 'pending', %s, %s)
                 """,
                 (payload.username, payload.email.lower(), payload.display_name.strip(),
-                 _hash_password(payload.password), payload.matricule.upper()),
+                 payload.role, _hash_password(payload.password), payload.matricule.upper(), json.dumps(poles, ensure_ascii=False)),
             )
     except psycopg.errors.UniqueViolation as error:
         raise HTTPException(status_code=409, detail="Une demande ou un compte existe déjà.") from error

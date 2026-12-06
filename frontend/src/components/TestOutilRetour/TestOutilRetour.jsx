@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage, readJsonResponse } from '../../api'
 import './TestOutilRetour.css'
 
-const feedbackStatuses = ['À tester', 'Fonctionne', 'Ne fonctionne pas']
+const feedbackStatuses = ['Fonctionne', 'Ne fonctionne pas']
 
 function displayName(collaborator) {
   return [collaborator.prenom, collaborator.nom].filter(Boolean).join(' ') || 'Nom indisponible'
@@ -23,11 +23,15 @@ async function requestJson(url, options = {}) {
   return result
 }
 
-function TestOutilRetour() {
+function TestOutilRetour({requestedCollaboratorId,onRequestHandled}) {
   const [collaborators, setCollaborators] = useState([])
   const [search, setSearch] = useState('')
+  const [page,setPage]=useState(1)
   const [filters, setFilters] = useState({matricule:'',fonction:'',rattachement:'',outil:'',ticket:''})
   const [selectedId, setSelectedId] = useState('')
+  useEffect(()=>{
+    if(requestedCollaboratorId){setSelectedId(requestedCollaboratorId);onRequestHandled?.()}
+  },[requestedCollaboratorId,onRequestHandled])
   const [loading, setLoading] = useState(true)
   const [savingKey, setSavingKey] = useState('')
   const [error, setError] = useState('')
@@ -65,6 +69,10 @@ function TestOutilRetour() {
     )
   }, [collaborators, search, filters])
 
+  useEffect(()=>setPage(1),[search,filters])
+  const currentPage=Math.min(page,Math.max(1,Math.ceil(visibleCollaborators.length/10)))
+  const pageRows=visibleCollaborators.slice((currentPage-1)*10,currentPage*10)
+
   const selectedCollaborator = collaborators.find((item) => item.id === selectedId)
 
   function closeCollaboratorDialog() {
@@ -80,6 +88,7 @@ function TestOutilRetour() {
         method: 'PUT',
         body: JSON.stringify(feedback),
       })
+      window.dispatchEvent(new Event('fpr:tasks-changed'))
       if (await loadData(false)) setNotice('Le résultat de la vérification a été enregistré.')
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'L’enregistrement a échoué.')
@@ -94,7 +103,7 @@ function TestOutilRetour() {
         <div>
           <h1>Vérification des outils IT</h1>
           <p>
-            Le responsable indiqué dans la FPR, ainsi que RH et IT, peuvent signaler les problèmes
+            Le responsable indiqué dans la FPR, ainsi que RH, IT et DIROP, peuvent signaler les problèmes
             rencontrés par les collaborateurs.
           </p>
         </div>
@@ -148,7 +157,7 @@ function TestOutilRetour() {
               </tr>
             </thead>
             <tbody>
-              {visibleCollaborators.map((collaborator) => (
+              {pageRows.map((collaborator) => (
                 <tr key={collaborator.id}>
                   <td>{collaborator.matricule || '—'}</td>
                   <td>{displayName(collaborator)}</td>
@@ -171,6 +180,7 @@ function TestOutilRetour() {
               ))}
             </tbody>
           </table>
+          <Pagination total={visibleCollaborators.length} page={currentPage} onChange={setPage}/>
         </div>
       ) : (
         <div className="test-outil-empty">
@@ -302,7 +312,7 @@ function InfoField({ label, value }) {
 }
 
 function FeedbackEditor({ feedback, saving, onSave }) {
-  const [statut, setStatut] = useState(feedback?.statut || 'À tester')
+  const [statut, setStatut] = useState(feedbackStatuses.includes(feedback?.statut) ? feedback.statut : '')
   const [commentaire, setCommentaire] = useState(feedback?.commentaire || '')
 
   function submitFeedback(event) {
@@ -314,7 +324,8 @@ function FeedbackEditor({ feedback, saving, onSave }) {
     <form className="test-outil-feedback-form" onSubmit={submitFeedback}>
       <label>
         État
-        <select value={statut} onChange={(event) => setStatut(event.target.value)}>
+        <select required value={statut} onChange={(event) => setStatut(event.target.value)}>
+          <option value="" disabled>Sélectionner un état</option>
           {feedbackStatuses.map((status) => <option key={status}>{status}</option>)}
         </select>
       </label>
@@ -336,3 +347,8 @@ function FeedbackEditor({ feedback, saving, onSave }) {
 }
 
 export default TestOutilRetour
+
+function Pagination({total,page,onChange}) {
+ const pages=Math.max(1,Math.ceil(total/10)); const current=Math.min(page,pages);
+ return <nav className="welcome-pagination" aria-label="Pagination des collaborateurs"><span>{total?((current-1)*10+1)+'–'+Math.min(current*10,total):'0'} sur {total} collaborateurs</span><button type="button" disabled={current<=1} onClick={()=>onChange(current-1)}>‹ Précédent</button><span>Page {current} / {pages}</span><button type="button" disabled={current>=pages} onClick={()=>onChange(current+1)}>Suivant ›</button></nav>
+}

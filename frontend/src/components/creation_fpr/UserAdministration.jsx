@@ -74,6 +74,7 @@ function PoleSelector({ selectedPoles, onChange, username, compact = false }) {
 function UserAdministration({ onClose }) {
   const [users, setUsers] = useState([])
   const [form, setForm] = useState({
+    matricule: '',
     username: '',
     email: '',
     display_name: '',
@@ -82,6 +83,7 @@ function UserAdministration({ onClose }) {
     password: '',
   })
   const [functionForm, setFunctionForm] = useState(emptyFunctionForm)
+  const [editing,setEditing]=useState(null)
   const [passwordEdits, setPasswordEdits] = useState({})
   const [poleEdits, setPoleEdits] = useState({})
   const [error, setError] = useState('')
@@ -133,7 +135,7 @@ function UserAdministration({ onClose }) {
         throw new Error(getApiErrorMessage(result.detail, 'La création du compte a échoué.'))
       }
       setUsers((current) => [...current, result].sort((a, b) => a.role.localeCompare(b.role)))
-      setForm({ username: '', email: '', display_name: '', role: 'demandeur', poles: [], password: '' })
+      setForm({ matricule: '', username: '', email: '', display_name: '', role: 'demandeur', poles: [], password: '' })
       playSuccessSound()
       setNotice(`Le compte ${result.username} a été créé.`)
     } catch (saveError) {
@@ -193,6 +195,8 @@ function UserAdministration({ onClose }) {
       if (changes.poles !== undefined) {
         setPoleEdits((current) => ({ ...current, [userId]: result.poles }))
       }
+      setEditing(null)
+      window.dispatchEvent(new Event("fpr:tasks-changed"))
       playSuccessSound()
       setNotice(`Le compte ${result.username} a été mis à jour.`)
     } catch (updateError) {
@@ -254,7 +258,7 @@ function UserAdministration({ onClose }) {
         <h3>Créer un compte</h3>
         <div className="creation-fpr-fields">
           <label className="form-field">
-            <span>Nom d’utilisateur</span>
+            <span>Matricule</span><input value={form.matricule} maxLength={80} required onChange={e=>setForm(p=>({...p,matricule:e.target.value.toUpperCase()}))}/></label><label className="form-field"><span>Nom d’utilisateur</span>
             <input
               value={form.username}
               onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))}
@@ -381,14 +385,21 @@ function UserAdministration({ onClose }) {
       {error && <p className="form-feedback form-error" role="alert">{error}</p>}
       {notice && <p className="fpr-users-notice" role="status">{notice}</p>}
 
+      {editing && <form className="fpr-user-create-form" onSubmit={e=>{e.preventDefault();const changes={matricule:editing.matricule,poles:editing.poles};if(editing.role!=="admin")changes.role=editing.role;if(editing.pending)changes.registration_status="approved";updateUser(editing.id,changes)}}>
+        <h3>Modifier le compte</h3>
+        <label className="form-field">Matricule<input required value={editing.matricule} onChange={e=>setEditing(p=>({...p,matricule:e.target.value.toUpperCase()}))}/></label>
+        <label className="form-field">Rôle<select disabled={editing.role==="admin"} value={editing.role} onChange={e=>setEditing(p=>({...p,role:e.target.value}))}>{editing.role==="admin"&&<option value="admin">Administrateur</option>}{roleOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+        {editing.role!=="admin"&&<PoleSelector selectedPoles={editing.poles} onChange={poles=>setEditing(p=>({...p,poles}))}/>}
+        <button type="submit" disabled={updatingUserId!==null}>{editing.pending?"Valider le compte":"Enregistrer les modifications"}</button> <button type="button" onClick={()=>setEditing(null)}>Annuler</button>
+      </form>}
       <div className="fpr-users-table-wrap">
         <table className="fpr-table">
           <thead>
-            <tr><th>Utilisateur</th><th>Rôle</th><th>Pôles autorisés</th><th>État</th><th>Gestion</th></tr>
+            <tr><th>Utilisateur</th><th>Matricule</th><th>Rôle</th><th>Pôles autorisés</th><th>État</th><th>Actions</th></tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td className="fpr-table-message" colSpan="5">Chargement des comptes…</td></tr>
+              <tr><td className="fpr-table-message" colSpan="6">Chargement des comptes…</td></tr>
             ) : users.length ? users.map((account) => (
               <tr key={account.id}>
                 <td>
@@ -396,34 +407,11 @@ function UserAdministration({ onClose }) {
                   <span className="fpr-secondary-cell">{account.username}</span>
                   <span className="fpr-secondary-cell">{account.email}</span>{account.registration_matricule && <span className="fpr-secondary-cell">{account.registration_matricule}</span>}
                 </td>
-                <td>{roleOptions.find(([value]) => value === account.role)?.[1] || 'Administrateur'}</td>
-                <td>
-                  {roleRequiresPoles(account.role) && account.role !== 'admin' ? (
-                    <div className="fpr-user-poles">
-                      <PoleSelector
-                        compact
-                        username={account.username}
-                        selectedPoles={poleEdits[account.id] ?? account.poles ?? []}
-                        onChange={(poles) => setPoleEdits((current) => ({
-                          ...current,
-                          [account.id]: poles,
-                        }))}
-                      />
-                      <button
-                        type="button"
-                        disabled={updatingUserId !== null || deletingUserId !== null}
-                        onClick={() => updateUser(account.id, {
-                          poles: poleEdits[account.id] ?? account.poles ?? [],
-                        })}
-                      >
-                        {updatingUserId === account.id ? 'Enregistrement…' : 'Enregistrer'}
-                      </button>
-                    </div>
-                  ) : account.role === 'admin' ? '—' : 'Non requis'}
-                </td>
+                <td>{account.matricule || account.registration_matricule || "—"}</td><td>{roleOptions.find(([value]) => value === account.role)?.[1] || 'Administrateur'}</td>
+                <td>{account.poles?.join(", ") || (account.role === "admin" ? "—" : "Non requis")}</td>
                 <td>{account.registration_status === 'pending' ? 'En attente' : account.registration_status === 'rejected' ? 'Refusé' : account.is_active ? 'Actif' : 'Désactivé'}</td>
                 <td>
-                  <div className="fpr-user-actions">{account.registration_status === "pending" && <><button disabled={updatingUserId !== null} onClick={()=>updateUser(account.id,{registration_status:"approved"})}>Valider</button><button disabled={updatingUserId !== null} onClick={()=>updateUser(account.id,{registration_status:"rejected"})}>Refuser</button></>}
+                  <div className="fpr-user-actions"><button type="button" onClick={()=>setEditing({id:account.id,matricule:account.matricule||account.registration_matricule||"",role:account.role,poles:account.poles||[],pending:account.registration_status==="pending"})}>Modifier</button>{account.registration_status === "pending" && <><button disabled={updatingUserId !== null} onClick={()=>setEditing({id:account.id,matricule:account.matricule||account.registration_matricule||"",role:account.role,poles:account.poles||[],pending:true})}>Valider</button><button disabled={updatingUserId !== null} onClick={()=>updateUser(account.id,{registration_status:"rejected"})}>Refuser</button></>}
                     <button
                       type="button"
                       disabled={updatingUserId !== null || deletingUserId !== null}
@@ -480,7 +468,7 @@ function UserAdministration({ onClose }) {
                 </td>
               </tr>
             )) : (
-              <tr><td className="fpr-table-message" colSpan="5">Aucun compte disponible.</td></tr>
+              <tr><td className="fpr-table-message" colSpan="6">Aucun compte disponible.</td></tr>
             )}
           </tbody>
         </table>

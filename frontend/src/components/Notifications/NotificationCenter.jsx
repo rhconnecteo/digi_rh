@@ -84,17 +84,45 @@ function getPendingTasks(fprs, user, collaborators = []) {
 }
 
 function NotificationCenter({ user, onOpenPendingTask }) {
+  const [registrations,setRegistrations]=useState([])
+  useEffect(()=>{
+    if(user.role!=="admin")return
+    let active=true;let previous=null
+    async function refresh(){try{const r=await fetch("/api/auth/users");if(!r.ok)return;const rows=await readJsonResponse(r);if(!active||!Array.isArray(rows))return;const pending=rows.filter(u=>u.registration_status==="pending");const ids=new Set(pending.map(u=>u.id));if(previous&&pending.some(u=>!previous.has(u.id)))playUiSound();previous=ids;setRegistrations(pending.map(u=>({id:"registration-"+u.id,destination:"administration",task:"Nouveau compte à valider",context:[u.display_name,u.registration_matricule,u.role].filter(Boolean).join(" · ")})))}catch{}}
+    refresh();const timer=setInterval(refresh,30000);window.addEventListener("fpr:tasks-changed",refresh);window.addEventListener("focus",refresh);return()=>{active=false;clearInterval(timer);window.removeEventListener("fpr:tasks-changed",refresh);window.removeEventListener("focus",refresh)}
+  },[user])
+  const [anomalies,setAnomalies]=useState([])
+  useEffect(()=>{
+    if(!['admin','rh','it','dirop'].includes(user.role)) return
+    let active=true
+    async function refresh(){
+      try{
+        const response=await fetch('/api/test-outils')
+        if(!response.ok) return
+        const rows=await readJsonResponse(response)
+        if(active && Array.isArray(rows)) setAnomalies(rows.flatMap(c=>[
+          ...(c.retour_mail_connecteo?.statut==='Ne fonctionne pas'?[{id:c.id+'-mail',nom:'Mail Connecteo',retour:c.retour_mail_connecteo}]:[]),
+          ...c.outils.filter(t=>t.retour?.statut==='Ne fonctionne pas')
+        ].map(t=>({id:'it-'+t.id,destination:'it-feedback',collaboratorId:c.id,task:t.nom+' — Ne fonctionne pas',context:[c.matricule,c.prenom,c.nom,t.retour?.commentaire].filter(Boolean).join(' · ')}))))
+      }catch{ /* Retry on next refresh. */ }
+    }
+    refresh()
+    const timer=window.setInterval(refresh,30000)
+    window.addEventListener('fpr:tasks-changed',refresh)
+    return ()=>{active=false;window.clearInterval(timer);window.removeEventListener('fpr:tasks-changed',refresh)}
+  },[user])
   const [fprs, setFprs] = useState([])
   const [collaborators, setCollaborators] = useState([])
   const [isOpen, setIsOpen] = useState(false)
   const [loadError, setLoadError] = useState('')
   const pendingTasks = useMemo(
-    () => getPendingTasks(fprs, user, collaborators),
-    [fprs, user, collaborators],
+    () => [...registrations,...anomalies,...getPendingTasks(fprs, user, collaborators)],
+    [fprs, user, collaborators, anomalies, registrations],
   )
   const previousTaskIds = useRef(null)
 
   useEffect(() => {
+    if(user.role === "it") return
     let active = true
     let requestController
 
@@ -164,6 +192,7 @@ function NotificationCenter({ user, onOpenPendingTask }) {
   function openPendingTask(task) {
     playUiSound()
     setIsOpen(false)
+    if(task.destination==='it-feedback'||task.destination==='administration'){onOpenPendingTask(task);return}
     onOpenPendingTask(task.destination === 'collaborator'
       ? { destination: task.destination, action: task.action }
       : { fprId: task.fpr.id, action: task.action })

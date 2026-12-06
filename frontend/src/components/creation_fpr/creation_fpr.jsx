@@ -3,7 +3,6 @@ import Collaborateurs from './Collaborateurs/Collaborateurs'
 import Formulaire from './Formulaire/Formulaire'
 import ListeFpr from './ListeFpr/ListeFpr'
 import SuiviRecrutement from './SuiviRecrutement/SuiviRecrutement'
-import UserAdministration from './UserAdministration'
 import { playUiSound } from '../../uiFeedback'
 import './creation_fpr.css'
 
@@ -24,7 +23,6 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
   const availableConsultTabs = consultTabs
   const allTabs = [...availableFormTabs, ...availableConsultTabs]
   const activeTabStorageKey = `fpr-active-tab-${user.id}`
-  const administrationStorageKey = `fpr-administration-open-${user.id}`
   const selectedFprStorageKey = `fpr-selected-id-${user.id}`
   const isOpeningPendingTask = Boolean(openPendingTaskRequest)
   const defaultTab = isOpeningPendingTask
@@ -48,19 +46,11 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
   const [listError, setListError] = useState('')
   const [reloadKey, setReloadKey] = useState(isOpeningPendingTask ? 1 : 0)
   const hasLoadedFprs = useRef(false)
-  const [showUserAdministration, setShowUserAdministration] = useState(
-    () => !isOpeningPendingTask
-      && user.role === 'admin'
-      && window.sessionStorage.getItem(administrationStorageKey) === 'true',
-  )
 
   useEffect(() => {
     window.sessionStorage.setItem(activeTabStorageKey, activeTab)
   }, [activeTab, activeTabStorageKey])
 
-  useEffect(() => {
-    window.sessionStorage.setItem(administrationStorageKey, String(showUserAdministration))
-  }, [administrationStorageKey, showUserAdministration])
 
   useEffect(() => {
     window.sessionStorage.setItem(selectedFprStorageKey, selectedFprId)
@@ -230,22 +220,9 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
                 <strong>{user.display_name}</strong>
                 <span>{user.role === 'admin' ? 'Administrateur' : user.role.toUpperCase()}</span>
               </div>
-              {user.role === 'admin' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playUiSound()
-                    setShowUserAdministration((shown) => !shown)
-                  }}
-                >
-                  {showUserAdministration ? 'Retour aux FPR' : 'Administration'}
-                </button>
-              )}
             </div>
           </header>
 
-          {!showUserAdministration && (
-            <>
           <div className="fpr-count-badge">
             <span>{fprs.length}</span>
             <small>FPR enregistrées</small>
@@ -278,20 +255,13 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
               </div>
             </div>
           </nav>
-            </>
-          )}
         </div>
-
-        {showUserAdministration && (
-          <UserAdministration onClose={() => setShowUserAdministration(false)} />
-        )}
 
         <div
           className="creation-fpr-panel"
           id={`creation-fpr-panel-${activeTab}`}
           role="tabpanel"
           aria-labelledby={`creation-fpr-tab-${activeTab}`}
-          hidden={showUserAdministration}
         >
           {availableFormTabs.map((tab) => (
             <div key={tab.id} hidden={activeTab !== tab.id}>

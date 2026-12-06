@@ -208,3 +208,60 @@
     grid-column: auto;
   }
 }
+
+/* Shared Clay Soft account settings */
+.fpr-profile-backdrop{background:rgba(31,42,68,.38);backdrop-filter:blur(8px)}
+.fpr-profile-dialog{width:min(100%,760px);padding:28px;border:0;border-radius:var(--radius-card);background:var(--surface);color:var(--ink);box-shadow:var(--card);font-family:var(--font-body)}
+.fpr-profile-heading h2{font:600 38px/1.1 var(--font-title);letter-spacing:-.03em;color:var(--ink)}
+.fpr-profile-heading h2 em{color:var(--accent)}
+.fpr-profile-heading p{color:var(--ink-soft);font-size:14px}
+.fpr-profile-close{background:var(--bg);color:var(--ink);border:0;box-shadow:var(--clay)}
+.fpr-profile-identity{background:var(--mint-card);border:0;border-radius:var(--radius-list);padding:16px;box-shadow:var(--clay)}
+.fpr-profile-avatar{background:var(--sky);color:var(--sky-ink);box-shadow:var(--clay);width:58px;height:58px;flex-basis:58px}
+.fpr-profile-identity>div:last-child span{color:var(--ink-soft)}
+.fpr-profile-dialog .form-field{position:relative;color:var(--ink);font-weight:600}
+.fpr-profile-dialog .form-field>span:first-child{font-size:14px;color:var(--ink)}
+.fpr-profile-dialog input:not([type=file]){background:var(--bg);border:0;border-radius:20px;box-shadow:var(--inset);padding:12px 16px;color:var(--ink)}
+.fpr-profile-dialog .profile-upload{display:flex;align-items:center;gap:14px;padding:16px;background:var(--bg);border-radius:20px;color:var(--ink);cursor:pointer;box-shadow:var(--inset)}
+.profile-upload svg{background:var(--mint);color:var(--mint-ink);padding:10px;box-sizing:content-box;border-radius:var(--radius-icon);box-shadow:var(--clay)}
+.profile-upload strong,.profile-upload small{display:block}.profile-upload small{font-size:12px;color:var(--ink-soft);margin-top:4px}
+.fpr-profile-dialog input.profile-file-input{position:absolute;inset:auto 0 0;width:100%;height:72px;opacity:0;cursor:pointer;padding:0}
+.fpr-profile-dialog .form-field:focus-within .profile-upload{outline:3px solid var(--ink);outline-offset:2px}
+.fpr-profile-signature{background:var(--bg);padding:18px;border-radius:var(--radius-list)}
+.fpr-profile-signature .signature-canvas{background:white;border:1px dashed var(--ink-soft);border-radius:18px;box-shadow:var(--inset)}
+.fpr-profile-signature input[type=file]{font:500 13px var(--font-body);color:var(--ink-soft);max-width:100%;padding:6px 0}
+.fpr-profile-signature input[type=file]::file-selector-button{border:0;background:var(--surface);color:var(--ink);border-radius:999px;padding:10px 16px;margin-right:12px;font:600 13px var(--font-body);box-shadow:var(--clay);cursor:pointer}
+.fpr-profile-signature button,.fpr-profile-remove-photo{border:0;border-radius:999px;padding:8px 14px;background:var(--surface);color:var(--ink);box-shadow:var(--clay)}
+.fpr-profile-actions{flex-wrap:wrap}.fpr-profile-actions button{border:0;border-radius:999px;box-shadow:var(--clay);color:var(--ink);padding:12px 18px}
+.fpr-profile-actions button[type=submit]{background:var(--ink);color:white}
+.fpr-profile-actions .fpr-profile-logout{background:var(--peach);color:var(--peach-ink)}
+@media(max-width:560px){.fpr-profile-dialog{padding:18px;border-radius:26px}.fpr-profile-heading h2{font-size:30px}.fpr-profile-actions button{flex:1 1 auto}}
+
+/* Compact account workspace: use horizontal space rather than stacking sections. */
+@media(min-width:800px){
+.fpr-profile-dialog{width:min(100%,1040px);padding:22px 26px;max-height:calc(100% - 12px);box-sizing:border-box}
+.fpr-profile-heading{margin-bottom:14px}
+.fpr-profile-heading h2{font-size:34px}
+.fpr-profile-dialog>form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 22px;align-items:start}
+.fpr-profile-identity{grid-column:1/-1;margin:0;padding:10px 14px}
+.fpr-profile-avatar{width:46px;height:46px;flex-basis:46px}
+.fpr-profile-fields{grid-column:1;grid-row:2;gap:10px}
+.fpr-profile-signature{grid-column:2;grid-row:2 / span 2;margin:0;padding:14px;min-width:0}
+.fpr-profile-password{grid-column:1;grid-row:3;margin:0}
+.fpr-profile-dialog .form-feedback{grid-column:1/-1;margin:0}
+.fpr-profile-actions{grid-column:1/-1;margin:0;padding-top:10px;border-top:1px solid var(--bg)}
+.fpr-profile-dialog .profile-upload{padding:10px;gap:10px}
+.fpr-profile-dialog input.profile-file-input{height:60px}
+.fpr-profile-dialog .signature-canvas{max-width:100%;height:140px;display:block}
+.fpr-profile-dialog .form-field{min-width:0}
+.fpr-profile-dialog .form-field input:not([type=file]){min-width:0;width:100%;box-sizing:border-box}
+}
+@media(min-width:800px) and (min-height:650px){
+.fpr-profile-dialog{max-height:calc(100svh - 48px);overflow-y:auto}
+}
+
+.profile-admin-tabs{display:flex;gap:10px;margin:0 0 16px;flex-wrap:wrap}
+.profile-admin-tabs button{border:0;border-radius:999px;background:var(--bg);color:var(--ink);padding:10px 18px;font-weight:700;box-shadow:var(--clay);cursor:pointer}
+.profile-admin-tabs button[aria-pressed=true]{background:var(--ink);color:white}
+.fpr-profile-dialog.fpr-profile-admin-dialog{width:min(100%,1500px);max-height:calc(100svh - 48px);overflow:auto}
+.fpr-profile-admin-dialog .fpr-user-administration{min-width:0}

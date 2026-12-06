@@ -1,12 +1,11 @@
-import BrandLogo from '../../BrandLogo/BrandLogo'
 import './SidebarBrand.css'
 
 function SidebarBrand() {
   return (
     <div className="sidebar-brand">
-      <div className="brand-mark"><BrandLogo compact light /></div>
+      <div className="brand-mark">W+</div>
       <div className="brand-text">
-        <BrandLogo light />
+        Welcome+
       </div>
     </div>
   )
