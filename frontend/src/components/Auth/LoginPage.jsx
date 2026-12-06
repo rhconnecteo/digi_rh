@@ -24,7 +24,7 @@ export default function Login({onLogin}) {
     if(data.get('password')!==data.get('confirmation')) {setError('Les mots de passe ne correspondent pas.');return}
     setIsSubmitting(true)
     try {
-      const payload=Object.fromEntries(data);delete payload.confirmation
+      const payload=Object.fromEntries(data);delete payload.confirmation; payload.poles=data.getAll('poles')
       const response=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
       const result=await readJsonResponse(response)
       if(!response.ok) throw new Error(typeof result.detail==='string'?result.detail:'Vérifiez les informations saisies.')
@@ -66,7 +66,7 @@ export default function Login({onLogin}) {
           <div><label htmlFor="reg-name">Nom et prénoms</label><input id="reg-name" name="display_name" autoComplete="name" required/></div>
           <div><label htmlFor="reg-email">E-mail professionnel</label><input id="reg-email" name="email" type="email" autoComplete="email" required/></div>
           <div><label htmlFor="reg-user">Identifiant</label><input id="reg-user" name="username" autoComplete="username" required/></div>
-          <div><label htmlFor="reg-pass">Mot de passe</label><input id="reg-pass" name="password" minLength={12} maxLength={128} type="password" autoComplete="new-password" required/></div>
+          <div><label htmlFor="reg-role">Rôle demandé</label><select id="reg-role" name="role" defaultValue="collaborateur">{["collaborateur","demandeur","rh","dirop","dg","finance","it"].map(r=><option key={r} value={r}>{r.toUpperCase()}</option>)}</select></div><fieldset className="wp-registration-poles"><legend>Pôles demandés</legend>{["SUPPORT","MVOLA","YAS","TERSEA","COMETE","COMEX","OPEN FIELD"].map(p=><label key={p}><input type="checkbox" name="poles" value={p}/>{p}</label>)}</fieldset><div><label htmlFor="reg-pass">Mot de passe</label><input id="reg-pass" name="password" minLength={12} maxLength={128} type="password" autoComplete="new-password" required/></div>
           <div><label htmlFor="reg-confirm">Confirmation</label><input id="reg-confirm" name="confirmation" minLength={12} maxLength={128} type="password" autoComplete="new-password" required/></div>
         </div>
         {error && <p className="wp-error" role="alert">{error}</p>}
