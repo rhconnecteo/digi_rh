@@ -125,3 +125,11 @@ button,input,select,textarea{font-family:var(--font-body)!important}
  .app-shell .test-outil-filters{flex-basis:100%}
  .app-shell :is(.recruitment-columns,.v360-layout,.fpr-signing-workspace){grid-template-columns:minmax(0,1fr)}
 }
+
+/* Align all verification filters in one responsive grid. */
+.app-shell .test-outil-toolbar{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));align-items:end;gap:12px!important}
+.app-shell .test-outil-toolbar .test-outil-filters{display:contents!important}
+.app-shell .test-outil-toolbar label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-width:0;margin:0!important;align-self:stretch}
+.app-shell .test-outil-toolbar :is(input,select){width:100%!important;min-width:0;box-sizing:border-box;height:40px!important;min-height:40px!important;margin:0!important}
+.app-shell .test-outil-toolbar button{min-height:40px;align-self:end;margin:0!important}
+.app-shell .test-outil-toolbar>span{align-self:center;text-align:right}
