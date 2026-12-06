@@ -65,23 +65,23 @@ export default function Login({ onLogin }) {
   return <main className={`wp-login ${lit?'is-lit':''}`}>
     <section className="wp-scene" aria-label="Welcome+">
       <div className="wp-grid" aria-hidden="true"/>
-      <div className="wp-orbit" aria-hidden="true"/>
-      <div className="wp-scene-brand"><BrandLogo light/></div>
+      <div className="wp-orbit" aria-hidden="true"/><div className="wp-art" aria-hidden="true"><svg viewBox="0 0 400 280" fill="none"><path d="M40 220V110Q40 30 120 30T200 110V220M120 220V110Q120 30 200 30T280 110V220M200 220V110Q200 30 280 30T360 110V220" stroke="currentColor" strokeWidth="1.2"/><path d="M40 220H360M40 200H360M40 180H360" stroke="currentColor" strokeOpacity=".35"/><circle cx="200" cy="110" r="35" stroke="currentColor"/><path d="M200 92v36m-18-18h36" stroke="currentColor" strokeWidth="2"/></svg></div>
+      
       <Lamp lit={lit} onToggle={()=>setLit(v=>!v)}/>
       <div className="wp-beam" aria-hidden="true"/>
       <div className="wp-scene-copy">
-        <span className="wp-kicker">L’ESPACE RH, AUTREMENT</span>
-        <h1>Le travail.<br/>Plus <em>humain.</em></h1>
-        <p>Un seul espace pour avancer ensemble.</p>
+        
+        <h1>Tout commence<br/><em>ici.</em></h1>
+        <p></p>
       </div>
       <button type="button" className="wp-light-switch" onClick={()=>setLit(v=>!v)} aria-pressed={lit}><span/>{lit?'Éteindre la lumière':'Allumer la lumière'}</button>
     </section>
     <section className="wp-panel" aria-label="Connexion">
-      <div className="wp-top"><span>PORTAIL RH</span><span className="wp-status"><i/> Accès sécurisé</span></div>
+      
       <form className={`wp-form ${shake ? (shake%2?'shake-a':'shake-b'):''}`} onSubmit={submit}>
         <div className="wp-form-brand"><BrandLogo/></div>
         <h2>Bienvenue.</h2>
-        <p className="wp-intro">Connectez-vous à votre espace de travail.</p>
+        <p className="wp-intro">Connectez-vous pour continuer.</p>
         <label htmlFor="wp-user">Nom d’utilisateur</label>
         <input id="wp-user" value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" required placeholder="Votre identifiant"/>
         <label htmlFor="wp-password">Mot de passe</label>
@@ -89,7 +89,7 @@ export default function Login({ onLogin }) {
         {error && <p className="wp-error" role="alert">{error}</p>}
         <button className="wp-submit" type="submit" disabled={isSubmitting}>{isSubmitting?'Connexion…':'Se connecter'}<span aria-hidden="true">↗</span></button>
       </form>
-      <footer className="wp-footer">Welcome+ <span>·</span> Votre espace RH</footer>
+      
     </section>
   </main>
 }
