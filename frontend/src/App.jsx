@@ -49,6 +49,7 @@ function App() {
   const [sessionError, setSessionError] = useState('')
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
+  const [feedbackCollaboratorId,setFeedbackCollaboratorId]=useState("")
   const [pendingFprTaskRequest, setPendingFprTaskRequest] = useState(null)
   const [pendingCollaboratorTaskRequest, setPendingCollaboratorTaskRequest] = useState(null)
   const pendingTaskRequestSequence = useRef(0)
@@ -107,6 +108,7 @@ function App() {
   }
 
   function openPendingTask(taskRequest) {
+    if(taskRequest.destination==="it-feedback"){setFeedbackCollaboratorId(taskRequest.collaboratorId);setActiveItem("Test d\u0027outil et retour");return}
     if (taskRequest.destination === 'collaborator') {
       setPendingFprTaskRequest(null)
       pendingTaskRequestSequence.current += 1
@@ -191,7 +193,7 @@ function App() {
           <button type="button" onClick={() => setSessionError('')}>Fermer</button>
         </div>
       )}
-      {!['collaborateur', 'it'].includes(user.role) && (
+      {user.role !== 'collaborateur' && (
         <NotificationCenter user={user} onOpenPendingTask={openPendingTask} />
       )}
       <Sidebar
@@ -235,7 +237,7 @@ function App() {
       ) : visibleActiveItem === 'Création Outils' ? (
         <OutilsIT />
       ) : visibleActiveItem === "Test d'outil et retour" ? (
-        <TestOutilRetour />
+        <TestOutilRetour requestedCollaboratorId={feedbackCollaboratorId} onRequestHandled={()=>setFeedbackCollaboratorId("")} />
       ) : (
         <WelcomePage activeItem={visibleActiveItem} />
       )}
