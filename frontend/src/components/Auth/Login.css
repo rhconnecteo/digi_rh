@@ -264,3 +264,10 @@
 @media(max-width:760px){.wp-login.photo-login{grid-template-columns:1fr;grid-template-rows:1fr}.wp-login.photo-login .photo-login-scene{display:block;background-position:70% center}.welcome-entry-panel{grid-column:1;grid-row:1;background:#163c3330}.welcome-entry{transform:none;width:min(90%,420px)}.welcome-entry-modal{width:min(96%,480px);overflow:auto}}
 @media(max-height:520px){.welcome-entry-modal{overflow:auto}.welcome-entry{transform:none}.welcome-entry button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.welcome-entry,.welcome-entry-modal{animation:none}}
+
+/* Translucent login, with compact spacing for the third credential. */
+.photo-login-panel .welcome-entry-modal .wp-form{background:linear-gradient(145deg,rgba(250,249,239,.59),rgba(231,237,223,.49));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.75)}
+.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register){padding-block:clamp(14px,2.5vh,28px);max-height:94dvh;overflow:auto}
+.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register) .wp-form-brand,.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register) .wp-intro{margin-bottom:clamp(8px,1.5vh,16px)}
+.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register)>input,.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register) .password-input-wrap{margin-bottom:clamp(8px,1.4vh,14px)}
+.photo-login-panel .welcome-entry-modal .wp-form input{background:rgba(250,252,247,.94);min-height:clamp(38px,6vh,48px)}
