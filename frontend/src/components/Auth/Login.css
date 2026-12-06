@@ -210,3 +210,17 @@
 }
 .photo-login-panel .wp-form{background:linear-gradient(145deg,rgba(249,248,239,.79),rgba(231,237,223,.73));backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border:1px solid #ffffffa0;box-shadow:inset 7px 7px 16px #ffffff70,inset -8px -8px 20px #b8c8b150,0 20px 40px #263d3540}
 .photo-login-panel .wp-form input{background:rgba(245,248,240,.88)}
+
+/* Clear photography; frosted translucent clay panel only. */
+.wp-login.photo-login .photo-login-scene{filter:none;overflow:hidden}
+.photo-login-scene::before{display:none}
+@media(min-width:761px){
+.wp-login.photo-login .photo-login-scene{background-size:cover;background-position:center top}
+}
+.photo-login-panel .wp-form{
+ background:linear-gradient(145deg,rgba(249,248,239,.64),rgba(231,237,223,.58));
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+ border:1px solid rgba(255,255,255,.75);
+ box-shadow:inset 7px 7px 16px #ffffff70,inset -8px -8px 20px #b8c8b150,0 20px 40px #263d3540;
+}
+.photo-login-panel .wp-form input{background:rgba(245,248,240,.92)}
