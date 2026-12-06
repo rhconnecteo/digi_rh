@@ -366,6 +366,7 @@ class CreateUserRequest(BaseModel):
 
 
 class UpdateUserRequest(BaseModel):
+    role: FprRole | None = None
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     matricule: str | None = Field(default=None, max_length=80)
 
@@ -728,6 +729,14 @@ def update_profile(
     values.append(user["id"])
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+            target = connection.execute("SELECT role, pole, matricule, registration_matricule FROM utilisateurs WHERE id = %s FOR UPDATE", (user_id,)).fetchone()
+            if target and _normalize_role(target["role"]) == "admin" and (payload.role is not None or payload.is_active is False):
+                raise HTTPException(status_code=400, detail="Le rôle et l’activation administrateur sont protégés.")
+            if target and (payload.role is not None or payload.poles is not None or payload.registration_status == "approved"):
+                effective_role = payload.role or _normalize_role(target["role"])
+                effective_poles = payload.poles if payload.poles is not None else _parse_user_poles(target["pole"])
+                if effective_role not in {"admin", "collaborateur", "it"} and not effective_poles:
+                    raise HTTPException(status_code=422, detail="Attribuez au moins un pôle.")
             updated = connection.execute(
                 f"""
                 UPDATE utilisateurs
@@ -846,6 +855,11 @@ def update_user(
         )
     updates = []
     values: list[object] = []
+    if payload.role is not None:
+        if user["id"] == user_id or payload.role == "admin":
+            raise HTTPException(status_code=400, detail="Modification du rôle administrateur interdite.")
+        updates.append("role = %s")
+        values.append(payload.role)
     if "matricule" in payload.model_fields_set:
         updates.append("matricule = %s")
         values.append((payload.matricule or "").strip().upper() or None)
@@ -865,7 +879,7 @@ def update_user(
     if payload.poles is not None:
         updates.append("pole = %s")
         values.append(json.dumps(payload.poles, ensure_ascii=False))
-    if payload.password is not None or payload.is_active is not None:
+    if payload.registration_status is None and (payload.password is not None or payload.is_active is not None or payload.role is not None or payload.poles is not None or "matricule" in payload.model_fields_set):
         updates.append("session_version = session_version + 1")
     if not updates:
         raise HTTPException(
@@ -968,6 +982,8 @@ def delete_user(user_id: int, user: CurrentUser) -> dict[str, object]:
 
 
 class RegistrationRequest(BaseModel):
+    role: FprRole = "collaborateur"
+    poles: list[str] = Field(default_factory=list, max_length=len(AUTHORIZED_POLES))
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9._-]+$")
     email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -978,17 +994,22 @@ class RegistrationRequest(BaseModel):
 
 @router.post("/register", status_code=201)
 def register(payload: RegistrationRequest) -> dict[str, str]:
+    if payload.role == "admin":
+        raise HTTPException(status_code=422, detail="Ce rôle ne peut pas être demandé.")
+    poles = _normalize_poles(payload.poles)
+    if payload.role not in {"collaborateur", "it"} and not poles:
+        raise HTTPException(status_code=422, detail="Choisissez au moins un pôle.")
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
             connection.execute(
                 """
                 INSERT INTO utilisateurs
                     (nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash,
-                     is_active, registration_status, registration_matricule)
-                VALUES (%s, %s, %s, 'collaborateur', %s, FALSE, 'pending', %s)
+                     is_active, registration_status, registration_matricule, pole)
+                VALUES (%s, %s, %s, %s, %s, FALSE, 'pending', %s, %s)
                 """,
                 (payload.username, payload.email.lower(), payload.display_name.strip(),
-                 _hash_password(payload.password), payload.matricule.upper()),
+                 payload.role, _hash_password(payload.password), payload.matricule.upper(), json.dumps(poles, ensure_ascii=False)),
             )
     except psycopg.errors.UniqueViolation as error:
         raise HTTPException(status_code=409, detail="Une demande ou un compte existe déjà.") from error
