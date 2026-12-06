@@ -995,3 +995,30 @@
   flex: 0 0 auto;
   grid-area: auto;
 }
+
+/* Welcome+ — la connexion reste disponible, même sans activer la lampe. */
+.fpr-login-page{--login-ink:#143047;--login-muted:#5c7080;--login-blue:#147d83;--login-border:#cfdee5;background:#f5f9fc}
+.fpr-login-showcase{filter:none;background:linear-gradient(150deg,#092d42 0%,#103e57 55%,#126b6e 100%)}
+.fpr-login-panel{background:linear-gradient(160deg,#f7fbfd,#eef6f7);transition:background .35s ease}
+.fpr-login-page:not(.is-lit) .fpr-login-panel{background:#eaf1f5}
+.fpr-login-stage{width:min(100%,440px);margin-top:0}
+.fpr-login-card{visibility:visible;transition:none;padding:12px 0 22px}
+.fpr-login-card>*{opacity:1;transform:none;filter:none;transition:none}
+.is-lit .fpr-login-card>*{transition-delay:0s}
+.fpr-login-card h2{font-size:clamp(30px,3vw,38px);color:#143047}
+.fpr-login-intro{margin-bottom:26px}
+.fpr-login-eyebrow{color:#157c7b}
+.fpr-login-card input{border-radius:12px;background:#fff}
+.fpr-login-card input:focus{border-color:#159b8d;box-shadow:0 0 0 4px rgba(21,155,141,.12)}
+.fpr-login-submit{border-radius:12px;background:linear-gradient(110deg,#108b81,#1c6eab);box-shadow:0 9px 20px rgba(18,123,129,.2)}
+.fpr-login-submit:hover:not(:disabled){box-shadow:0 12px 24px rgba(18,123,129,.28)}
+.fpr-login-security svg{stroke:#168d86}
+.fpr-login-brand .welcome-logo__word{font-size:28px}
+.fpr-login-mobile-brand .welcome-logo__word{font-size:27px}
+.fpr-login-panel-footer,.is-lit .fpr-login-panel-footer{color:#71879a}
+.fpr-login-visual{min-height:280px}
+.fpr-card-steps{max-width:100%}
+.fpr-login-page:not(.is-lit) .fpr-login-showcase{filter:none}
+@media(max-width:900px){.fpr-login-page{grid-template-columns:minmax(0,1fr) minmax(360px,1fr)}}
+@media(max-width:760px){.fpr-login-panel{min-height:100svh;padding:0 24px 20px}.fpr-login-mobile-brand{margin-bottom:18px}.fpr-login-card{padding-bottom:18px}}
+@media(max-width:420px){.fpr-login-panel{padding-right:18px;padding-left:18px}.fpr-login-security{align-items:flex-start}}
