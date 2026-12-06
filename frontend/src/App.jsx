@@ -20,7 +20,7 @@ const appItems = [
   'Création Outils',
   "Test d'outil et retour",
 ]
-const ACTIVE_ITEM_KEY = 'fpr-active-item'
+const ACTIVE_ITEM_KEY = 'welcome-plus-active-item'
 
 function getAllowedAppItems(role) {
   if (role === 'collaborateur') return ['Collaborateur']
@@ -35,7 +35,12 @@ function getAllowedAppItems(role) {
 
 function App() {
   const [activeItem, setActiveItem] = useState(() => {
-    const savedItem = window.sessionStorage.getItem(ACTIVE_ITEM_KEY)
+    let savedItem
+    try {
+      savedItem = window.sessionStorage.getItem(ACTIVE_ITEM_KEY) || window.sessionStorage.getItem('fpr-active-item')
+    } catch {
+      savedItem = null
+    }
     return appItems.includes(savedItem) ? savedItem : 'Création FPR'
   })
   const [user, setUser] = useState(null)
@@ -74,7 +79,11 @@ function App() {
   }, [loadSession])
 
   useEffect(() => {
-    window.sessionStorage.setItem(ACTIVE_ITEM_KEY, activeItem)
+    try {
+      window.sessionStorage.setItem(ACTIVE_ITEM_KEY, activeItem)
+    } catch {
+      // La navigation reste utilisable si le stockage est bloqué.
+    }
   }, [activeItem])
 
   useEffect(() => {
@@ -125,6 +134,7 @@ function App() {
         return
       }
       setUser(null)
+      setActiveItem('Création FPR')
       setIsProfileOpen(false)
       setPendingFprTaskRequest(null)
       setPendingCollaboratorTaskRequest(null)
