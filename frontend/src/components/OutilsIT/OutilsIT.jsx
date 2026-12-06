@@ -69,6 +69,8 @@ function OutilsIT() {
   const [selectedId, setSelectedId] = useState('')
   const [isDossierDialogOpen, setIsDossierDialogOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [page,setPage]=useState(1)
+  const [dashboardPage,setDashboardPage]=useState(1)
   const [formState, setFormState] = useState(null)
   const [newToolName, setNewToolName] = useState('')
   const [editingCatalogTool, setEditingCatalogTool] = useState(null)
@@ -125,6 +127,11 @@ function OutilsIT() {
         .some((value) => String(value || '').toLocaleLowerCase('fr').includes(query))
     ))
   }, [collaborators, search])
+
+  useEffect(()=>setPage(1),[search])
+  const currentPage=Math.min(page,Math.max(1,Math.ceil(filteredCollaborators.length/10)))
+  const pageRows=filteredCollaborators.slice((currentPage-1)*10,currentPage*10)
+  const currentDashboardPage=Math.min(dashboardPage,Math.max(1,Math.ceil(collaborators.length/10)))
 
   const dossiers = useMemo(
     () => collaborators.filter((item) => item.dossier),
@@ -408,7 +415,7 @@ function OutilsIT() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCollaborators.map((item) => (
+                  {pageRows.map((item) => (
                     <tr key={item.id}>
                       <td>{item.matricule || '—'}</td>
                       <td>{displayName(item)}</td>
@@ -447,6 +454,7 @@ function OutilsIT() {
                   )}
                 </tbody>
               </table>
+          <Pagination total={collaborators.length} page={currentDashboardPage} onChange={setDashboardPage}/>
             </div>
           </section>
 
@@ -662,7 +670,7 @@ function OutilsIT() {
                   </tr>
                 </thead>
                 <tbody>
-                  {collaborators.map((item) => (
+                  {collaborators.slice((currentDashboardPage-1)*10,currentDashboardPage*10).map((item) => (
                     <tr key={item.id}>
                       <td>{item.matricule || '—'}</td>
                       <td>{displayName(item)}</td>
@@ -908,3 +916,8 @@ function ITCharts({metrics}) {
   return <div className="it-charts"><article className="it-chart-card it-monthly"><h3>Évolution mensuelle des besoins IT</h3><p>Par mois d’embauche · outils attribués</p><div className="it-bar-key"><span>● Collaborateurs</span><span>● Outils à créer (attribués)</span></div><div className="it-bars">{metrics.months.map(([month,m])=><div className="it-month" key={month}><div className="it-bar-pair">{[m.people,m.tools].map((v,i)=><div key={i} className={'it-bar it-bar-'+i} style={{height:(v/max*100)+'%'}} title={String(v)}><b>{v}</b></div>)}</div><small>{month}</small></div>)}</div>{!metrics.months.length&&<p>Aucune donnée disponible.</p>}</article><ITDistribution title="Statut des outils" values={metrics.tools} donut/><ITDistribution title="Avancement des dossiers collaborateurs" values={metrics.people}/></div>
 }
 export default OutilsIT
+
+function Pagination({total,page,onChange}) {
+ const pages=Math.max(1,Math.ceil(total/10)); const current=Math.min(page,pages);
+ return <nav className="welcome-pagination" aria-label="Pagination des collaborateurs"><span>{total?((current-1)*10+1)+'–'+Math.min(current*10,total):'0'} sur {total} collaborateurs</span><button type="button" disabled={current<=1} onClick={()=>onChange(current-1)}>‹ Précédent</button><span>Page {current} / {pages}</span><button type="button" disabled={current>=pages} onClick={()=>onChange(current+1)}>Suivant ›</button></nav>
+}
