@@ -26,6 +26,7 @@ async function requestJson(url, options = {}) {
 function TestOutilRetour() {
   const [collaborators, setCollaborators] = useState([])
   const [search, setSearch] = useState('')
+  const [page,setPage]=useState(1)
   const [filters, setFilters] = useState({matricule:'',fonction:'',rattachement:'',outil:'',ticket:''})
   const [selectedId, setSelectedId] = useState('')
   const [loading, setLoading] = useState(true)
@@ -64,6 +65,10 @@ function TestOutilRetour() {
         (!filters.outil || t.nom === filters.outil) && match(t.ticket,filters.ticket)))
     )
   }, [collaborators, search, filters])
+
+  useEffect(()=>setPage(1),[search,filters])
+  const currentPage=Math.min(page,Math.max(1,Math.ceil(visibleCollaborators.length/10)))
+  const pageRows=visibleCollaborators.slice((currentPage-1)*10,currentPage*10)
 
   const selectedCollaborator = collaborators.find((item) => item.id === selectedId)
 
@@ -148,7 +153,7 @@ function TestOutilRetour() {
               </tr>
             </thead>
             <tbody>
-              {visibleCollaborators.map((collaborator) => (
+              {pageRows.map((collaborator) => (
                 <tr key={collaborator.id}>
                   <td>{collaborator.matricule || '—'}</td>
                   <td>{displayName(collaborator)}</td>
@@ -171,6 +176,7 @@ function TestOutilRetour() {
               ))}
             </tbody>
           </table>
+          <Pagination total={visibleCollaborators.length} page={currentPage} onChange={setPage}/>
         </div>
       ) : (
         <div className="test-outil-empty">
@@ -336,3 +342,8 @@ function FeedbackEditor({ feedback, saving, onSave }) {
 }
 
 export default TestOutilRetour
+
+function Pagination({total,page,onChange}) {
+ const pages=Math.max(1,Math.ceil(total/10)); const current=Math.min(page,pages);
+ return <nav className="welcome-pagination" aria-label="Pagination des collaborateurs"><span>{total?((current-1)*10+1)+'–'+Math.min(current*10,total):'0'} sur {total} collaborateurs</span><button type="button" disabled={current<=1} onClick={()=>onChange(current-1)}>‹ Précédent</button><span>Page {current} / {pages}</span><button type="button" disabled={current>=pages} onClick={()=>onChange(current+1)}>Suivant ›</button></nav>
+}
