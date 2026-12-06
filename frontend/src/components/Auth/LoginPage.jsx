@@ -1,36 +1,37 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { readJsonResponse } from '../../api'
 import BrandLogo from '../BrandLogo/BrandLogo'
 import PasswordInput from './PasswordInput'
 import './Login.css'
 import './PasswordInput.css'
 
-function Lamp({ lit, onToggle }) {
-  const start = useRef(null)
-  const [pull, setPull] = useState(0)
-  return <div className="wp-lamp">
-    <svg viewBox="0 0 240 230" aria-hidden="true">
-      <defs>
-        <linearGradient id="wp-metal" x2="1" y2="1"><stop stopColor="#607a73"/><stop offset="1" stopColor="#172e29"/></linearGradient>
-        <radialGradient id="wp-glow"><stop stopColor="#ffe5a2" stopOpacity=".85"/><stop offset="1" stopColor="#ffe5a2" stopOpacity="0"/></radialGradient>
-      </defs>
-      <path d="M120 0v55" stroke="#607a73" strokeWidth="3"/>
-      <rect x="110" y="48" width="20" height="24" rx="6" fill="#354c45"/>
-      <ellipse className="wp-halo" cx="120" cy="144" rx="110" ry="80" fill="url(#wp-glow)"/>
-      <path d="M45 125Q54 67 120 65Q186 67 195 125Z" fill="url(#wp-metal)"/>
-      <path d="M56 113Q66 76 115 74" stroke="#b0c2b6" strokeOpacity=".4" strokeWidth="2" fill="none"/>
-      <ellipse cx="120" cy="125" rx="75" ry="12" className="wp-rim"/>
-      <path d="M108 127a12 12 0 0 0 24 0" className="wp-bulb"/>
-      <path d={`M174 130v${37+pull}`} stroke="#8c9c91" strokeWidth="2" strokeLinecap="round"/>
-      <circle cx="174" cy={172+pull} r="6" fill="#d6b77b"/>
-    </svg>
-    <button type="button" className="wp-cord" aria-label={lit ? 'Éteindre la lampe' : 'Allumer la lampe'} aria-pressed={lit}
-      onPointerDown={e=>{start.current=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}}
-      onPointerMove={e=>{if(start.current!==null)setPull(Math.max(0,Math.min(30,e.clientY-start.current)))}}
-      onPointerUp={()=>{start.current=null;setPull(0)}}
-      onPointerCancel={()=>{start.current=null;setPull(0)}}
-      onClick={onToggle}/>
-  </div>
+function Arrival() {
+  return <svg className="arrival-art" viewBox="0 0 800 560" aria-hidden="true">
+    <defs><linearGradient id="arrival-coat" x2="0" y2="1"><stop stopColor="#a8e8cc"/><stop offset="1" stopColor="#48a98d"/></linearGradient></defs>
+    <circle cx="400" cy="260" r="220" fill="#dcece0"/>
+    <circle cx="400" cy="260" r="185" fill="none" stroke="#c2d9ca"/>
+    <path d="M40 480H760" stroke="#b5cbbd" strokeWidth="2"/>
+    <g className="arrival-person">
+      <ellipse cx="110" cy="480" rx="65" ry="9" fill="#143f35" opacity=".12"/>
+      <g className="arrival-leg back"><path d="M105 300L88 385 75 470" stroke="#24473e" strokeWidth="26" strokeLinecap="round" fill="none"/><path d="M75 470h-24" stroke="#142c26" strokeWidth="17" strokeLinecap="round"/></g>
+      <g className="arrival-leg front"><path d="M130 300L146 385 157 470" stroke="#345b4e" strokeWidth="27" strokeLinecap="round" fill="none"/><path d="M157 470h24" stroke="#142c26" strokeWidth="17" strokeLinecap="round"/></g>
+      <path d="M79 190Q110 170 143 190L153 305Q113 325 69 305Z" fill="url(#arrival-coat)"/>
+      <path d="M85 201L58 252 75 288" stroke="#65b99c" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+      <path d="M139 202L171 250 194 278" stroke="#65b99c" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+      <circle cx="194" cy="278" r="10" fill="#b87957"/>
+      <rect x="100" y="158" width="23" height="34" rx="10" fill="#b87957"/>
+      <ellipse cx="114" cy="139" rx="32" ry="39" fill="#c98e69"/>
+      <path d="M82 143Q68 90 113 93Q154 91 148 133L132 116Q109 132 85 126Z" fill="#233a31"/>
+      <circle cx="132" cy="141" r="2.8" fill="#233a31"/>
+      <path d="M130 157q8 5 13-2" stroke="#794a36" strokeWidth="2" fill="none"/>
+    </g>
+    <g className="arrival-case">
+      <path d="M207 304v-18q0-9 9-9h20q9 0 9 9v18" fill="none" stroke="#163e34" strokeWidth="7"/>
+      <rect x="186" y="300" width="80" height="105" rx="12" fill="#d5a56b" stroke="#a77a49" strokeWidth="2"/>
+      <path d="M203 312v80m46-80v80" stroke="#f1d2a3" strokeWidth="5"/>
+      <circle cx="201" cy="407" r="6" fill="#24473e"/><circle cx="251" cy="407" r="6" fill="#24473e"/>
+    </g>
+  </svg>
 }
 
 export default function Login({ onLogin }) {
@@ -38,7 +39,7 @@ export default function Login({ onLogin }) {
   const [password,setPassword]=useState('')
   const [error,setError]=useState('')
   const [isSubmitting,setIsSubmitting]=useState(false)
-  const [lit,setLit]=useState(false)
+
   const [shake,setShake]=useState(0)
   async function submit(event) {
     event.preventDefault()
@@ -62,22 +63,14 @@ export default function Login({ onLogin }) {
   }
 
 
-  return <main className={`wp-login ${lit?'is-lit':''}`}>
-    <section className="wp-scene" aria-label="Welcome+">
-      <div className="wp-grid" aria-hidden="true"/>
-      <div className="wp-orbit" aria-hidden="true"/><div className="wp-art" aria-hidden="true"><svg viewBox="0 0 400 280" fill="none"><path d="M40 220V110Q40 30 120 30T200 110V220M120 220V110Q120 30 200 30T280 110V220M200 220V110Q200 30 280 30T360 110V220" stroke="currentColor" strokeWidth="1.2"/><path d="M40 220H360M40 200H360M40 180H360" stroke="currentColor" strokeOpacity=".35"/><circle cx="200" cy="110" r="35" stroke="currentColor"/><path d="M200 92v36m-18-18h36" stroke="currentColor" strokeWidth="2"/></svg></div>
-      
-      <Lamp lit={lit} onToggle={()=>setLit(v=>!v)}/>
-      <div className="wp-beam" aria-hidden="true"/>
-      <div className="wp-scene-copy">
-        
-        <h1>Tout commence<br/><em>ici.</em></h1>
-        <p></p>
-      </div>
-      <button type="button" className="wp-light-switch" onClick={()=>setLit(v=>!v)} aria-pressed={lit}><span/>{lit?'Éteindre la lumière':'Allumer la lumière'}</button>
+  return <main className="wp-login arrival-login">
+    <section className="arrival-scene" aria-label="Bienvenue">
+      <Arrival/>
+      <div className="arrival-caption"><h1>Tout commence <em>ici.</em></h1></div>
     </section>
-    <section className="wp-panel" aria-label="Connexion">
-      
+    <section className="arrival-panel" aria-label="Connexion">
+      <div className="arrival-reveal">
+        <div className="arrival-open-case" aria-hidden="true"><div/><span/></div>
       <form className={`wp-form ${shake ? (shake%2?'shake-a':'shake-b'):''}`} onSubmit={submit}>
         <div className="wp-form-brand"><BrandLogo/></div>
         <h2>Bienvenue.</h2>
@@ -89,7 +82,7 @@ export default function Login({ onLogin }) {
         {error && <p className="wp-error" role="alert">{error}</p>}
         <button className="wp-submit" type="submit" disabled={isSubmitting}>{isSubmitting?'Connexion…':'Se connecter'}<span aria-hidden="true">↗</span></button>
       </form>
-      
+      </div>
     </section>
   </main>
 }
