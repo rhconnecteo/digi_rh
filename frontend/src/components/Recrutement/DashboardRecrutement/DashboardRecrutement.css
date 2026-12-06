@@ -460,3 +460,10 @@
 .recruitment-dashboard-filters input,.recruitment-dashboard-filters select,.recruitment-chart-controls select{font-size:12px;border-radius:10px;min-height:38px}
 @media(max-width:650px){.recruitment-metric-card{min-height:115px;padding:13px}.recruitment-metric-card strong{font-size:30px}.recruitment-chart{min-width:520px}}
 @media(prefers-reduced-motion:reduce){.recruitment-metric-card,.recruitment-chart-bar{transition:none}}
+
+/* Keep all eight filters aligned when desktop space permits. */
+.recruitment-dashboard-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));align-items:end;gap:9px}
+.recruitment-dashboard-filters label,.recruitment-dashboard-filters .recruitment-fpr-filter{min-width:0;max-width:100%}
+.recruitment-dashboard-filters input,.recruitment-dashboard-filters select{min-width:0}
+.recruitment-filter-count{grid-column:1/-1;justify-self:end;padding-bottom:0}
+@media(min-width:1200px){.recruitment-dashboard-filters{grid-template-columns:minmax(170px,1.4fr) repeat(7,minmax(0,1fr))}.recruitment-clear-filter{grid-column:1/3}}
