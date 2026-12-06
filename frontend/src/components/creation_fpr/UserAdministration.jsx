@@ -394,7 +394,7 @@ function UserAdministration({ onClose }) {
                 <td>
                   <span className="fpr-name-cell">{account.display_name}</span>
                   <span className="fpr-secondary-cell">{account.username}</span>
-                  <span className="fpr-secondary-cell">{account.email}</span>
+                  <span className="fpr-secondary-cell">{account.email}</span>{account.registration_matricule && <span className="fpr-secondary-cell">{account.registration_matricule}</span>}
                 </td>
                 <td>{roleOptions.find(([value]) => value === account.role)?.[1] || 'Administrateur'}</td>
                 <td>
@@ -421,13 +421,13 @@ function UserAdministration({ onClose }) {
                     </div>
                   ) : account.role === 'admin' ? '—' : 'Non requis'}
                 </td>
-                <td>{account.is_active ? 'Actif' : 'Désactivé'}</td>
+                <td>{account.registration_status === 'pending' ? 'En attente' : account.registration_status === 'rejected' ? 'Refusé' : account.is_active ? 'Actif' : 'Désactivé'}</td>
                 <td>
-                  <div className="fpr-user-actions">
+                  <div className="fpr-user-actions">{account.registration_status === "pending" && <><button disabled={updatingUserId !== null} onClick={()=>updateUser(account.id,{registration_status:"approved"})}>Valider</button><button disabled={updatingUserId !== null} onClick={()=>updateUser(account.id,{registration_status:"rejected"})}>Refuser</button></>}
                     <button
                       type="button"
                       disabled={updatingUserId !== null || deletingUserId !== null}
-                      onClick={() => updateUser(account.id, { is_active: !account.is_active })}
+                      hidden={account.registration_status === "pending" || account.registration_status === "rejected"} onClick={() => updateUser(account.id, { is_active: !account.is_active })}
                     >
                       {updatingUserId === account.id
                         ? 'Mise à jour…'
