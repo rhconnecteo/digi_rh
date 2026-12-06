@@ -276,3 +276,5 @@
 .photo-login-panel .welcome-entry-modal .wp-form{background:rgba(250,249,239,.25)!important;backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important;box-shadow:0 12px 32px rgba(20,45,35,.18);border:1px solid rgba(255,255,255,.65)}
 .photo-login-panel .welcome-entry-modal .wp-form input{background:rgba(250,252,247,.94)!important}
 .photo-login-panel .welcome-entry-modal .wp-form :is(h2,label,.wp-intro,.wp-mode-link){text-shadow:0 1px 5px rgba(255,255,255,.8)}
+
+.wp-registration-poles{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border:1px solid #ffffff80;border-radius:12px;padding:8px}.wp-registration-poles label{display:flex;align-items:center;gap:5px}.photo-login-panel .wp-registration-poles input{width:16px!important;height:16px!important;min-height:0!important;box-shadow:none}.wp-register-grid select{width:100%;min-height:40px;border-radius:13px;background:#f5f8f0;border:1px solid #fff;padding:6px}.welcome-entry-modal:has(.wp-register){overflow:auto}
