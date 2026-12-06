@@ -258,6 +258,8 @@ def ensure_auth_schema(database_url: str) -> None:
         connection.execute(
             "ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS pole TEXT"
         )
+        connection.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS registration_status TEXT NOT NULL DEFAULT 'approved'")
+        connection.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS registration_matricule TEXT")
         _migrate_legacy_users(connection)
 
         user_count = connection.execute(
@@ -359,6 +361,7 @@ class UpdateUserRequest(BaseModel):
 
     password: str | None = Field(default=None, min_length=12, max_length=128)
     is_active: bool | None = None
+    registration_status: Literal["approved", "rejected"] | None = None
     poles: list[str] | None = Field(default=None, max_length=len(AUTHORIZED_POLES))
 
     @field_validator("poles")
@@ -529,6 +532,8 @@ def _public_user(user: dict[str, object]) -> dict[str, object]:
         "email": user.get("email"),
         "role": _normalize_role(user["role"]),
         "is_active": user["is_active"],
+        "registration_status": user.get("registration_status", "approved"),
+        "registration_matricule": user.get("registration_matricule"),
         "photo_utilisateur": user.get("photo_utilisateur"),
         "signature": user.get("signature"),
         "poles": _parse_user_poles(user.get("poles", user.get("pole"))),
@@ -598,7 +603,7 @@ def login(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
                     email, role, pole, mot_de_passe_hash AS password_hash,
-                    is_active, session_version, photo_utilisateur, signature
+                    is_active, session_version, photo_utilisateur, signature, registration_status
                 FROM utilisateurs
                 WHERE nom_utilisateur = %s
                 """,
@@ -618,7 +623,7 @@ def login(
     if not user["is_active"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Ce compte est désactivé.",
+            detail={"pending": "Votre demande est en attente de validation.", "rejected": "Votre demande a été refusée."}.get(user.get("registration_status"), "Ce compte est désactivé."),
         )
 
     user["role"] = _normalize_role(user["role"])
@@ -752,7 +757,7 @@ def list_users(user: CurrentUser) -> list[dict[str, object]]:
             users = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
-                    email, role, is_active, pole
+                    email, role, is_active, pole, registration_status, registration_matricule
                 FROM utilisateurs
                 ORDER BY role, nom_utilisateur
                 """
@@ -832,6 +837,11 @@ def update_user(
     if payload.password is not None:
         updates.append("mot_de_passe_hash = %s")
         values.append(_hash_password(payload.password))
+    if payload.registration_status is not None:
+        if payload.is_active is not None or user["id"] == user_id:
+            raise HTTPException(status_code=400, detail="Décision invalide.")
+        updates.extend(["registration_status = %s", "is_active = %s", "session_version = session_version + 1"])
+        values.extend([payload.registration_status, payload.registration_status == "approved"])
     if payload.is_active is not None:
         updates.append("is_active = %s")
         values.append(payload.is_active)
@@ -845,16 +855,16 @@ def update_user(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Indiquez un nouveau mot de passe ou un état actif.",
         )
-    values.append(user_id)
+    values.extend([user_id, payload.registration_status is not None or payload.is_active is None, payload.registration_status is not None])
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
             updated = connection.execute(
                 f"""
                 UPDATE utilisateurs
                 SET {", ".join(updates)}
-                WHERE id = %s
+                WHERE id = %s AND (registration_status = 'approved' OR %s) AND (NOT %s OR registration_status = 'pending')
                 RETURNING id, nom_utilisateur AS username, email,
-                    nom_prenom AS display_name, role, is_active, session_version, pole
+                    nom_prenom AS display_name, role, is_active, session_version, pole, registration_status, registration_matricule
                 """,
                 values,
             ).fetchone()
@@ -936,3 +946,33 @@ def delete_user(user_id: int, user: CurrentUser) -> dict[str, object]:
             detail="Le compte demandé n'existe plus.",
         )
     return {"id": account["id"], "username": account["username"]}
+
+
+class RegistrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9._-]+$")
+    email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    display_name: str = Field(min_length=1, max_length=255)
+    matricule: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    password: str = Field(min_length=12, max_length=128)
+
+
+@router.post("/register", status_code=201)
+def register(payload: RegistrationRequest) -> dict[str, str]:
+    try:
+        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+            connection.execute(
+                """
+                INSERT INTO utilisateurs
+                    (nom_utilisateur, email, nom_prenom, role, mot_de_passe_hash,
+                     is_active, registration_status, registration_matricule)
+                VALUES (%s, %s, %s, 'collaborateur', %s, FALSE, 'pending', %s)
+                """,
+                (payload.username, payload.email.lower(), payload.display_name.strip(),
+                 _hash_password(payload.password), payload.matricule.upper()),
+            )
+    except psycopg.errors.UniqueViolation as error:
+        raise HTTPException(status_code=409, detail="Une demande ou un compte existe déjà.") from error
+    except psycopg.OperationalError as error:
+        raise HTTPException(status_code=503, detail="La base PostgreSQL est indisponible.") from error
+    return {"message": "Demande envoyée. Attendez la validation de votre administrateur."}
