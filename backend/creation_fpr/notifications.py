@@ -65,6 +65,12 @@ def _send_fpr_notification(
     subject: str,
     instructions: str,
 ) -> None:
+    send_application_notification(recipients, subject, instructions, f"Identifiant de la FPR : {fpr_id}")
+
+
+def send_application_notification(
+    recipients: list[str], subject: str, instructions: str, reference: str = ""
+) -> None:
     username = os.getenv("SMTP_USERNAME", "").strip()
     password = os.getenv("SMTP_PASSWORD", "")
     sender = os.getenv("SMTP_FROM_EMAIL", username).strip()
@@ -114,7 +120,7 @@ def _send_fpr_notification(
                 instructions,
                 frontend_url,
                 "",
-                f"Identifiant de la FPR : {fpr_id}",
+                reference,
             )
         )
     )
