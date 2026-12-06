@@ -7,7 +7,7 @@
 .wp-orbit{position:absolute;width:85%;aspect-ratio:1;border:1px solid #ffffff12;border-radius:50%;top:18%;z-index:-1;box-shadow:0 0 0 40px #ffffff05,0 0 0 80px #ffffff04}
 .wp-scene-brand{align-self:flex-start;position:relative;z-index:3}
 .wp-scene-brand .welcome-logo{transition:filter .7s}
-.wp-login:not(.is-lit) .wp-scene-brand .welcome-logo{filter:brightness(0)}
+
 .wp-lamp{position:relative;width:240px;height:230px;margin-top:-76px;z-index:4;flex:none}
 .wp-lamp svg{display:block;width:100%;height:100%;overflow:visible}
 .wp-halo{opacity:0;transition:opacity .65s}
@@ -37,7 +37,7 @@
 .wp-form{width:min(100%,420px);margin:auto;display:flex;flex-direction:column;padding:36px 0}
 .wp-form-brand{margin-bottom:32px}
 .wp-form-brand .welcome-logo{transition:filter .7s}
-.wp-login:not(.is-lit) .wp-form-brand .welcome-logo{filter:brightness(0)}
+
 .wp-form h2{font-size:clamp(38px,4vw,56px);letter-spacing:-.07em;line-height:1;margin:0 0 12px;color:var(--ink)}
 .wp-intro{color:var(--muted);font-size:15px;line-height:1.5;margin:0 0 32px}
 .wp-form label{font-size:13px;font-weight:650;margin:0 0 9px}
@@ -61,3 +61,42 @@
 @media(max-width:900px){.wp-login{grid-template-columns:1fr}.wp-scene{min-height:0;padding:18px 24px 16px}.wp-scene-brand{display:none}.wp-lamp{width:160px;height:153px;margin-top:-18px}.wp-scene-copy{padding:0;margin:0}.wp-scene-copy h1{font-size:32px;margin:6px 0 10px}.wp-scene-copy h1 br{display:none}.wp-scene-copy p,.wp-kicker{display:none}.wp-light-switch{padding:8px 14px}.wp-beam{top:75px}.wp-panel{min-height:0;padding:22px 24px}.wp-form{padding:28px 0}.wp-form-brand{margin-bottom:22px}}
 @media(max-width:420px){.wp-panel{padding:18px}.wp-form{padding:24px 0}.wp-form h2{font-size:38px}.wp-intro{margin-bottom:24px}.wp-scene-copy h1{font-size:28px}}
 @media(prefers-reduced-motion:reduce){.wp-login *{animation:none!important;transition:none!important}}
+
+/* Refined composition: the brand never responds to the lamp. */
+.wp-login{padding:16px;gap:16px;background:#e8ede7;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+.wp-scene{min-height:calc(100svh - 32px);border-radius:28px;background:radial-gradient(ellipse at 50% 18%,#263c34,#101e1b 72%);padding:0 32px 28px}
+.wp-login.is-lit .wp-scene{background:radial-gradient(ellipse at 50% 20%,#64765a,#24483d 48%,#102c26 100%)}
+.wp-lamp{margin-top:0;width:260px;height:249px}
+.wp-orbit{top:12%;width:74%;opacity:.45}
+.wp-art{position:absolute;inset:auto 0 0;z-index:-1;color:#a4c6ad;opacity:.19;pointer-events:none;transition:opacity .7s}
+.wp-art svg{display:block;width:100%;max-height:46vh}
+.is-lit .wp-art{opacity:.42}
+.wp-scene-copy{margin:0 auto auto;padding:0 0 24px}
+.wp-scene-copy h1{font-size:clamp(48px,6vw,96px);line-height:.96;margin:0;letter-spacing:-.075em}
+.wp-scene-copy p:empty{display:none}
+.wp-light-switch{margin-top:12px;background:#ffffff0d;backdrop-filter:blur(8px)}
+.wp-panel,.is-lit .wp-panel{border-radius:28px;background:#fcfdf9;padding:clamp(24px,5vw,76px);justify-content:center}
+.wp-form{width:min(100%,460px);padding:32px 0;margin:auto}
+.wp-form-brand{margin-bottom:40px}
+.wp-form-brand .welcome-logo{filter:none;transition:none}
+.wp-form h2{font-size:clamp(42px,4.4vw,64px);font-weight:750}
+.wp-intro{font-size:16px;margin-bottom:36px}
+.wp-form input{min-height:58px;border-radius:15px;border-color:#d8e1d8;background:#f6f8f4}
+.wp-form input:focus{background:#fff}
+.wp-form .password-visibility-toggle{top:29px}
+.wp-submit{min-height:60px;border-radius:15px;box-shadow:0 10px 22px #143f3520}
+.wp-submit:focus-visible,.wp-light-switch:focus-visible{outline:3px solid #65bfa5;outline-offset:3px}
+@media(max-width:900px){
+.wp-login{grid-template-columns:1fr;padding:10px;gap:10px}
+.wp-scene{min-height:0;border-radius:22px;padding:0 18px 18px}
+.wp-lamp{width:150px;height:144px;margin:0}
+.wp-scene-copy{padding:0}
+.wp-scene-copy h1{font-size:36px;line-height:1.05}
+.wp-scene-copy h1 br{display:none}
+.wp-art svg{max-height:180px}
+.wp-panel,.is-lit .wp-panel{padding:24px;border-radius:22px}
+.wp-form{padding:12px 0 24px}
+.wp-form-brand{margin-bottom:26px}
+.wp-intro{margin-bottom:26px}
+}
+@media(max-width:420px){.wp-login{padding:6px;gap:6px}.wp-panel,.is-lit .wp-panel{padding:20px}.wp-scene-copy h1{font-size:30px}.wp-form h2{font-size:40px}}
