@@ -222,7 +222,6 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
         <div className="workspace-sticky-header">
           <header className="creation-fpr-header workspace-page-heading">
             <div>
-              <span className="creation-fpr-eyebrow">Espace FPR / Gestion</span>
               <h1>Création FPR</h1>
               <p>Créez et consultez les demandes, puis suivez leur évolution.</p>
             </div>
