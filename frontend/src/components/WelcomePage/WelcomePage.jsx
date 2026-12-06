@@ -33,7 +33,7 @@ function WelcomePage({ activeItem }) {
       <section className="welcome-panel" aria-live="polite">
         <div className="welcome-content" key={activeItem}>
           <div className="breadcrumb">
-            <span className="crumb-root">Espace Recruteo</span>
+            <span className="crumb-root">Welcome+</span>
             <span className="crumb-sep">/</span>
             <span className="crumb-current">
               <i className="crumb-dot" />
