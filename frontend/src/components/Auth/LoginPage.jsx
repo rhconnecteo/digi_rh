@@ -65,9 +65,9 @@ export default function Login({onLogin}) {
   return <main className="wp-login photo-login">
     <div className="photo-login-scene" aria-hidden="true" style={{backgroundImage: 'url("'+import.meta.env.BASE_URL+'media/connecteo-lobby.webp")'}}/>
     <section className="photo-login-panel welcome-entry-panel" aria-label={register?"Inscription":"Connexion"}>
-      {!opened ? <div className="welcome-entry"><div className="welcome-entry-brand"><BrandLogo/></div><div className="wp-eyebrow"><span/> ESPACE COLLABORATEUR</div><h2>Bienvenue.</h2><p>Votre espace collaboratif d’entreprise</p><button type="button" className="welcome-entry-primary" onClick={()=>openForm(false)}>Se connecter <span aria-hidden="true">›</span></button><button type="button" className="welcome-entry-secondary" onClick={()=>openForm(true)}>Créer un compte <span aria-hidden="true">›</span></button></div> : <div className="welcome-entry-modal" onKeyDown={e=>{if(e.key==="Escape")closeForm()}}><button type="button" className="welcome-entry-close" aria-label="Fermer" disabled={isSubmitting} onClick={closeForm}>×</button>
+      {!opened ? <div className="welcome-entry"><div className="welcome-entry-brand"><BrandLogo/></div><h2>Bienvenue.</h2><p>Votre espace collaboratif d’entreprise</p><button type="button" className="welcome-entry-primary" onClick={()=>openForm(false)}>Se connecter <span aria-hidden="true">›</span></button><button type="button" className="welcome-entry-secondary" onClick={()=>openForm(true)}>Créer un compte <span aria-hidden="true">›</span></button></div> : <div className="welcome-entry-modal" onKeyDown={e=>{if(e.key==="Escape")closeForm()}}><button type="button" className="welcome-entry-close" aria-label="Fermer" disabled={isSubmitting} onClick={closeForm}>×</button>
       {register ? <form className="wp-form wp-register" onSubmit={registerAccount}>
-        <div className="wp-form-brand"><BrandLogo/></div>
+        
         <h2>Créer un compte</h2><p className="wp-intro">Étape {step+1}/3 · {["Identité","Rôle et pôles","Sécurité"][step]}</p><div className="wp-step-progress" aria-label={`Étape ${step+1} sur 3`}>{[0,1,2].map(n=><span key={n} className={n<=step?"done":""}/>)}</div>
         <div className="wp-register-grid" key={step}>{step===0&&<>
           <div><label htmlFor="reg-id">Matricule</label><input id="reg-id" name="matricule" defaultValue={draft.matricule||""} placeholder="CNXXXXX" required/></div>
@@ -82,9 +82,9 @@ export default function Login({onLogin}) {
         <button className="wp-mode-link" type="button" onClick={()=>{setError("");setRegister(false)}}>Déjà un compte ? Se connecter</button>
       </form> :
       <form className={`wp-form ${shake ? (shake%2?'shake-a':'shake-b'):''}`} onSubmit={submit}>
-        <div className="wp-form-brand"><BrandLogo/></div>
-        <div className="wp-eyebrow"><span/> ESPACE COLLABORATEUR</div><h2>Bienvenue.</h2>
-        <p className="wp-intro">Connectez-vous à votre espace Welcome+.</p>{notice && <p className="wp-notice" role="status">{notice}</p>}
+        
+        <h2>Bienvenue.</h2>
+        <p className="wp-intro">Connectez-vous pour continuer.</p>{notice && <p className="wp-notice" role="status">{notice}</p>}
         <label htmlFor="wp-matricule">Matricule</label>
         <div className="wp-field-shell"><LoginIcon kind="id"/><input id="wp-matricule" value={matricule} onChange={e=>setMatricule(e.target.value.toUpperCase())} autoComplete="off" maxLength={80} required placeholder="Votre matricule"/></div>
         <label htmlFor="wp-user">Nom d’utilisateur</label>
