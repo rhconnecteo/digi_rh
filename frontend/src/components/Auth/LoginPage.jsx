@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { readJsonResponse } from '../../api'
-import { RECRUTEO_LOGO_BASE64 } from '../../logo_recruteo'
+import BrandLogo from '../BrandLogo/BrandLogo'
 import PasswordInput from './PasswordInput'
 import loginImage from './loginImage.js'
 import './Login.css'
 import './PasswordInput.css'
 
 const MAX_PULL = 38
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-}
 
 function Lamp({ lit, pull, swing, onToggle, handlers }) {
   return (
@@ -72,7 +68,7 @@ function Login({ onLogin }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [lit, setLit] = useState(prefersReducedMotion)
+  const [lit, setLit] = useState(true)
   const [pull, setPull] = useState(0)
   const [swing, setSwing] = useState(0)
   const [shake, setShake] = useState(0)
@@ -81,7 +77,7 @@ function Login({ onLogin }) {
 
   useEffect(() => {
     if (!lit) return undefined
-    const timer = setTimeout(() => usernameRef.current?.focus(), 700)
+    const timer = setTimeout(() => usernameRef.current?.focus(), 100)
     return () => clearTimeout(timer)
   }, [lit])
 
@@ -136,27 +132,27 @@ function Login({ onLogin }) {
 
   return (
     <main className={`fpr-login-page${lit ? ' is-lit' : ''}`}>
-      <section className="fpr-login-showcase" aria-label="Espace de pilotage Recruteo">
+      <section className="fpr-login-showcase" aria-label="Présentation Welcome+">
         <span className="fpr-login-grid" aria-hidden="true" />
         <span className="fpr-login-aurora fpr-login-aurora-a" aria-hidden="true" />
         <span className="fpr-login-aurora fpr-login-aurora-b" aria-hidden="true" />
 
         <div className="fpr-login-brand">
-          <img className="fpr-login-logo" src={RECRUTEO_LOGO_BASE64} alt="Recruteo" />
+          <BrandLogo light />
           <small>Espace de pilotage</small>
         </div>
 
         <div className="fpr-login-showcase-copy">
           <span className="fpr-login-pill"><i aria-hidden="true" />Gestion sécurisée des demandes</span>
-          <h1>Le recrutement,<br /><em>en toute clarté.</em></h1>
-          <p>Centralisez vos demandes FPR, suivez les validations et accompagnez chaque étape du recrutement.</p>
+          <h1>Vos équipes RH,<br /><em>plus connectées.</em></h1>
+          <p>Retrouvez vos demandes, vos collaborateurs et vos outils RH dans un seul espace.</p>
         </div>
 
         <div className="fpr-login-visual">
           <div className="fpr-login-photo">
             <img
               src={loginImage}
-              alt="Un recruteur face à un robot d’intelligence artificielle lors d’un entretien"
+              alt="Illustration de l’espace de travail RH"
             />
           </div>
 
@@ -172,15 +168,11 @@ function Login({ onLogin }) {
         </div>
       </section>
 
-      <section className="fpr-login-panel">
+      <section className="fpr-login-panel" aria-label="Connexion à Welcome+">
         <Lamp lit={lit} pull={pull} swing={swing} onToggle={toggleLight} handlers={handlers} />
 
         <div className="fpr-login-stage">
           <span className="fpr-login-beam" aria-hidden="true" />
-          {/* <p className="fpr-login-hint" aria-hidden={lit}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5m0 0-5 5m5-5 5 5" /></svg>
-            <span>Tirez sur le cordon pour vous connecter</span>
-          </p> */}
 
           <form className={`fpr-login-card${shakeClass}`} onSubmit={submit}>
             <div className="fpr-login-mobile-brand" style={{ '--i': 0 }}>
@@ -189,7 +181,7 @@ function Login({ onLogin }) {
             <span className="fpr-login-eyebrow" style={{ '--i': 1 }}>Bienvenue dans votre espace</span>
             <h2 style={{ '--i': 2 }}>Connexion</h2>
             <p className="fpr-login-intro" style={{ '--i': 3 }}>
-              Connectez-vous avec votre compte signataire pour accéder à vos demandes.
+              Accédez à votre espace RH avec votre compte personnel.
             </p>
             <div className="fpr-login-field" style={{ '--i': 4 }}>
               <label htmlFor="fpr-login-username">Nom d’utilisateur</label>
@@ -228,7 +220,7 @@ function Login({ onLogin }) {
           </form>
         </div>
 
-        <footer className="fpr-login-panel-footer">Recruteo <span>·</span> Espace de pilotage</footer>
+        <footer className="fpr-login-panel-footer">Welcome+ <span>·</span> Votre espace RH</footer>
       </section>
     </main>
   )
