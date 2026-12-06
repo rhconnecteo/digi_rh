@@ -23,12 +23,15 @@ async function requestJson(url, options = {}) {
   return result
 }
 
-function TestOutilRetour() {
+function TestOutilRetour({requestedCollaboratorId,onRequestHandled}) {
   const [collaborators, setCollaborators] = useState([])
   const [search, setSearch] = useState('')
   const [page,setPage]=useState(1)
   const [filters, setFilters] = useState({matricule:'',fonction:'',rattachement:'',outil:'',ticket:''})
   const [selectedId, setSelectedId] = useState('')
+  useEffect(()=>{
+    if(requestedCollaboratorId){setSelectedId(requestedCollaboratorId);onRequestHandled?.()}
+  },[requestedCollaboratorId,onRequestHandled])
   const [loading, setLoading] = useState(true)
   const [savingKey, setSavingKey] = useState('')
   const [error, setError] = useState('')
@@ -85,6 +88,7 @@ function TestOutilRetour() {
         method: 'PUT',
         body: JSON.stringify(feedback),
       })
+      window.dispatchEvent(new Event('fpr:tasks-changed'))
       if (await loadData(false)) setNotice('Le résultat de la vérification a été enregistré.')
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'L’enregistrement a échoué.')
@@ -99,7 +103,7 @@ function TestOutilRetour() {
         <div>
           <h1>Vérification des outils IT</h1>
           <p>
-            Le responsable indiqué dans la FPR, ainsi que RH et IT, peuvent signaler les problèmes
+            Le responsable indiqué dans la FPR, ainsi que RH, IT et DIROP, peuvent signaler les problèmes
             rencontrés par les collaborateurs.
           </p>
         </div>
