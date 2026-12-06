@@ -92,3 +92,36 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 .app-shell :is(.collaborator-tab,.collaborator-detail-tab):is(.section-complete,.section-incomplete,.section-optional).active{
  box-shadow:inset 0 0 0 2px currentColor,var(--clay)!important;
 }
+
+/* Shared fluid workspace: no centered desktop width caps. */
+:root{--workspace-gutter:24px;--workspace-gap:20px}
+#root>.app-shell>main{box-sizing:border-box;min-width:0;max-width:none;width:0;padding:var(--workspace-gap) var(--workspace-gutter) 40px 0}
+.app-shell :is(.test-outil-header,.test-outil-toolbar,.test-outil-alert,.test-outil-list,.test-outil-empty,.test-outil-table-wrap,.outils-it-header,.outils-it-tabs,.outils-it-panel,.outils-it-dashboard,.outils-it-loading,.outils-it-alert,.outils-it-metrics,.creation-fpr-workspace,.recruitment-workspace,.collaborator-workflow-grid){width:100%;max-width:none;margin-inline:0;box-sizing:border-box;min-width:0}
+.app-shell :is(.test-outil-table-wrap,.outils-it-table-wrap,.recruitment-dashboard-table-wrap,.collaborators-table-wrap,.fpr-table-wrap,.fpr-users-table-wrap){max-width:100%;min-width:0;overflow-x:auto}
+.app-shell :is(.test-outil-header,.outils-it-header,.recruitment-page-header,.creation-fpr-header,.v360>header){flex-wrap:wrap}
+.app-shell :is(.test-outil-header,.outils-it-header,.recruitment-page-header,.creation-fpr-header,.v360>header)>div{min-width:0;overflow-wrap:anywhere}
+.app-shell .test-outil-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.app-shell .test-outil-filters{flex:1 1 720px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.app-shell :is(.test-outil-filters,.recruitment-dashboard-filters) label{min-width:0;max-width:100%}
+.app-shell :is(.test-outil-filters,.recruitment-dashboard-filters) :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+.app-shell .recruitment-dashboard-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.app-shell :is(.recruitment-metric-grid,.outils-it-metrics,.recruitment-metrics){grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.app-shell .it-charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.app-shell .outils-it-tabs{flex-wrap:wrap}
+@media(min-width:800px){
+ #root>.app-shell{width:100%!important;box-sizing:border-box}
+ #root>.app-shell>.sidebar{margin:20px var(--workspace-gap) 20px var(--workspace-gutter)}
+ #root>.app-shell>main{container-type:inline-size}
+ .app-shell .workspace-sticky-header{position:sticky;top:0;z-index:9}
+ .app-shell .workspace-sticky-header :is(.recruitment-page-header,.recruitment-view-nav,.workspace-section-nav){position:static}
+}
+@container(max-width:850px){
+ .app-shell :is(.recruitment-columns,.v360-layout,.fpr-signing-workspace){grid-template-columns:minmax(0,1fr)}
+ .app-shell .collaborator-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:799px){
+ #root>.app-shell>main{width:100%;padding:12px 16px 80px;height:auto;overflow:visible}
+ .app-shell .test-outil-toolbar{position:static}
+ .app-shell .test-outil-filters{flex-basis:100%}
+ .app-shell :is(.recruitment-columns,.v360-layout,.fpr-signing-workspace){grid-template-columns:minmax(0,1fr)}
+}
