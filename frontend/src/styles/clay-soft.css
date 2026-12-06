@@ -44,3 +44,20 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 @media(max-width:420px){.app-shell :is(.recruitment-metric-grid,.outils-it-metrics,.v360-kpis,.recruitment-metrics){grid-template-columns:1fr}}
 
 .app-shell .v360-kpis>div::before{content:'';display:block;position:absolute;right:16px;top:16px;width:32px;height:32px;border-radius:12px;background:#ffffff99;pointer-events:none}.app-shell .v360-kpis>div small{padding-right:36px}.app-shell .v360-kpis>div::after{content:'✦';position:absolute;right:24px;top:20px;color:var(--ink);pointer-events:none}
+
+/* Compact desktop density: equivalent to 75% browser zoom, without changing browser settings. */
+@media(min-width:800px){
+ #root>.app-shell{zoom:.75!important;width:auto!important;min-height:calc(100svh / .75)!important}
+ #root>.app-shell>.sidebar{height:calc(100svh / .75 - 40px)!important;--sb-width:260px;--sb-width-collapsed:88px}
+ #root>.app-shell>main{min-width:0}
+ .app-shell .recruitment-metric-grid,.app-shell .outils-it-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+ .app-shell .recruitment-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+ .app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric){padding:16px;min-height:0;height:auto}
+ .app-shell :is(.recruitment-metric-card,.outils-it-metric-card,.recruitment-metric) strong{font-size:44px!important}
+}
+@media(min-width:800px) and (max-width:1050px){
+ .app-shell .recruitment-metric-grid,.app-shell .outils-it-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Avoid clipping native select text when legacy fixed heights meet new padding. */
+.app-shell select{box-sizing:border-box!important;min-height:38px!important;height:auto!important;line-height:1.4!important;padding:8px 28px 8px 12px!important}
+.app-shell input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not([type=hidden]){min-height:38px;line-height:1.4;padding-block:8px!important}
