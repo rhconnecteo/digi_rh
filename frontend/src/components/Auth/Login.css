@@ -305,3 +305,25 @@
 @media(min-width:761px) and (min-height:700px){.wp-login.photo-login{padding-bottom:5vh}.photo-login-panel.welcome-entry-panel{width:min(34vw,520px)}}
 @media(max-width:760px){.wp-login.photo-login{align-items:flex-end;justify-content:center;padding:30vh 12px 20px;overflow:visible}.wp-login.photo-login .photo-login-scene{background-size:auto 100%;background-position:60% top}.photo-login-panel.welcome-entry-panel{width:min(100%,480px)}}
 @media(max-height:620px) and (min-width:761px){.wp-login.photo-login{padding-bottom:8px}.photo-login-panel .welcome-entry-modal .wp-form{padding-block:10px}.photo-login-panel .wp-form-brand{margin-bottom:4px!important}.photo-login-panel .wp-form label{font-size:11px}.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register)>input,.photo-login-panel .welcome-entry-modal .wp-form:not(.wp-register) .password-input-wrap{margin-bottom:4px}.photo-login-panel .wp-intro{margin-bottom:5px!important}}
+
+/* Premium satin reception plaque */
+.wp-login.photo-login{padding:0 clamp(16px,3vw,48px) clamp(12px,3vh,32px);align-items:flex-end}
+.wp-login.photo-login .photo-login-scene{background-size:100% 100%}
+.photo-login-panel.welcome-entry-panel{width:clamp(300px,31vw,460px)}
+.welcome-entry,.photo-login-panel .welcome-entry-modal .wp-form{background:linear-gradient(145deg,rgba(250,255,249,.93),rgba(224,241,232,.78))!important;backdrop-filter:blur(22px) saturate(125%)!important;-webkit-backdrop-filter:blur(22px) saturate(125%)!important;border:1px solid #ffffffd9;border-radius:28px;box-shadow:inset 0 1px 2px #fff,inset 0 -5px 14px #b2c9bb55,0 22px 50px #102f3445}
+.photo-login-panel .welcome-entry-modal .wp-form{padding:clamp(14px,2vh,24px) clamp(18px,2vw,30px);color:#123c32}
+.wp-eyebrow{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:750;letter-spacing:.15em;color:#246650;margin:5px 0 7px}.wp-eyebrow span{width:7px;height:7px;border-radius:50%;background:#009c79;box-shadow:0 0 0 4px #009c7918}
+.welcome-entry .wp-eyebrow{justify-content:center}.welcome-entry h2,.photo-login-panel .welcome-entry-modal .wp-form h2{font-size:clamp(26px,4.5vh,42px);letter-spacing:-.045em;line-height:1.05;color:#123c32;margin:0 0 8px}
+.photo-login-panel .wp-intro{color:#375b51;font-size:13px;line-height:1.4}
+.photo-login-panel .wp-form label{font-weight:650;color:#25483d;margin-bottom:4px}
+.wp-field-shell{position:relative;display:block;width:100%;margin:0 0 clamp(7px,1.3vh,12px);min-width:0}.wp-field-icon{position:absolute;left:13px;top:calc(clamp(36px,6vh,46px) / 2);transform:translateY(-50%);width:18px;height:18px;color:#397967;z-index:2;pointer-events:none}
+.photo-login-panel .welcome-entry-modal .wp-form .wp-field-shell input{padding-left:42px!important;margin:0!important;background:#f8fcf8ed!important;border-radius:14px;border:1px solid #ffffff;box-shadow:inset 2px 3px 7px #9eb7a640,0 2px 5px #173e3310;transition:box-shadow .18s,border-color .18s}
+.photo-login-panel .wp-field-shell .password-input-wrap{display:block;width:100%;margin:0!important;background:none;box-shadow:none;padding:0}
+.photo-login-panel .wp-field-shell input:focus,.photo-login-panel .wp-register-grid input:focus,.photo-login-panel select:focus{outline:2px solid #00876d;outline-offset:2px}
+.photo-login-panel .wp-submit,.welcome-entry-primary{position:relative;overflow:hidden;border:1px solid #1cae8e;background:linear-gradient(110deg,#008b71,#00503f);border-radius:15px;min-height:44px;box-shadow:inset 0 1px 2px #ffffff70,0 7px 16px #00544235;transition:transform .2s,box-shadow .2s}
+.photo-login-panel .wp-submit:after,.welcome-entry-primary:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 30%,#ffffff30 50%,transparent 70%);transform:translateX(-120%);transition:transform .65s}
+.photo-login-panel .wp-submit:hover:after,.welcome-entry-primary:hover:after{transform:translateX(120%)}
+.photo-login-panel .wp-submit:focus-visible,.wp-mode-link:focus-visible,.wp-back:focus-visible{outline:2px solid #006b55;outline-offset:3px}
+.wp-mode-link{color:#075b49;font-weight:700}.wp-step-progress .done{background:linear-gradient(90deg,#006c55,#22b99a)}
+@media(max-width:760px){.wp-login.photo-login{padding:30vh 12px 20px;justify-content:center}.wp-login.photo-login .photo-login-scene{background-size:auto 100%}.photo-login-panel.welcome-entry-panel{width:min(100%,460px)}}
+@media(prefers-reduced-motion:reduce){.photo-login-panel .wp-submit:after,.welcome-entry-primary:after{transition:none}.wp-field-shell input{transition:none}}
