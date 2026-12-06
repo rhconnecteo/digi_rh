@@ -61,12 +61,12 @@ function RecruitmentChart({ data, metric, groupBy }) {
   const leftPadding = 48
   const rightPadding = 20
   const plotHeight = chartHeight - topPadding - bottomPadding
-  const chartWidth = Math.max(720, data.length * 76 + leftPadding + rightPadding)
+  const chartWidth = Math.max(760, data.length * 100 + leftPadding + rightPadding)
   const plotWidth = chartWidth - leftPadding - rightPadding
   const maxValue = Math.max(1, ...data.map((item) => item.value))
   const tickStep = Math.max(1, Math.ceil(maxValue / 4))
   const maxTick = Math.ceil(maxValue / tickStep) * tickStep
-  const barWidth = Math.min(42, plotWidth / Math.max(data.length, 1) * 0.62)
+  const barWidth = Math.min(82, plotWidth / Math.max(data.length, 1) * 0.62)
 
   return (
     <div className="recruitment-chart-scroll">
@@ -78,6 +78,7 @@ function RecruitmentChart({ data, metric, groupBy }) {
           role="img"
           aria-label={`${metric === 'fprs' ? 'Nombre de FPR' : 'Nombre de personnes à recruter'} par ${groupBy === 'mois' ? 'mois' : 'niveau'}`}
         >
+          <defs><linearGradient id="recruitment-bar-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#18ad92"/><stop offset="100%" stopColor="#075c50"/></linearGradient></defs>
           {Array.from({ length: maxTick / tickStep + 1 }, (_, index) => {
             const value = index * tickStep
             const y = topPadding + plotHeight - (value / maxTick) * plotHeight
@@ -103,12 +104,13 @@ function RecruitmentChart({ data, metric, groupBy }) {
             const y = topPadding + plotHeight - barHeight
             return (
               <g key={item.label}>
+                <title>{item.label} : {item.value}</title>
                 <rect
                   x={x}
                   y={y}
                   width={barWidth}
                   height={barHeight}
-                  rx="4"
+                  rx="9"
                   className="recruitment-chart-bar"
                 />
                 <text
@@ -120,8 +122,8 @@ function RecruitmentChart({ data, metric, groupBy }) {
                   {item.value}
                 </text>
                 <text
-                  transform={`translate(${x + barWidth / 2}, ${topPadding + plotHeight + 15}) rotate(-35)`}
-                  textAnchor="end"
+                  transform={`translate(${x + barWidth / 2}, ${topPadding + plotHeight + 15}) rotate(0)`}
+                  textAnchor="middle"
                   className="recruitment-chart-label"
                 >
                   {item.label}
@@ -306,6 +308,7 @@ function DashboardRecrutement({
   error,
   onRetry,
 }) {
+  const [page, setPage] = useState(1)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [selectedFprName, setSelectedFprName] = useState('')
@@ -333,6 +336,9 @@ function DashboardRecrutement({
     ),
     [dateFrom, dateTo, rows, selectedFprName],
   )
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / 10))
+  const currentPage = Math.min(page, pageCount)
+  const pageRows = filteredRows.slice((currentPage - 1) * 10, currentPage * 10)
   const chartData = useMemo(() => {
     const groups = new Map()
     for (const row of filteredRows) {
@@ -434,7 +440,7 @@ function DashboardRecrutement({
       <div className="recruitment-dashboard-filters">
         <label className="recruitment-fpr-filter">
           <span>FPR</span>
-          <select value={selectedFprName} onChange={(event) => setSelectedFprName(event.target.value)}>
+          <select value={selectedFprName} onChange={(event) => { setSelectedFprName(event.target.value); setPage(1) }}>
             <option value="">Toutes les FPR</option>
             {fprs.map((fpr) => (
               <option key={fpr.id} value={fpr.nom_fpr}>{fpr.nom_fpr}</option>
@@ -443,14 +449,15 @@ function DashboardRecrutement({
         </label>
         <label>
           <span>Date de demande — du</span>
-          <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} />
+          <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1) }} />
         </label>
         <label>
           <span>Date de demande — au</span>
-          <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} />
+          <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1) }} />
         </label>
         {(selectedFprName || dateFrom || dateTo) && (
           <button type="button" className="recruitment-clear-filter" onClick={() => {
+            setPage(1)
             setSelectedFprName('')
             setDateFrom('')
             setDateTo('')
@@ -543,7 +550,7 @@ function DashboardRecrutement({
               </tr>
             </thead>
             <tbody>
-              {filteredRows.map((row) => {
+              {pageRows.map((row) => {
                 const process = row.process
                 const status = getRecruitmentStatus(process)
                 const overdue = isDeadlineOverdue(process, today)
@@ -571,6 +578,7 @@ function DashboardRecrutement({
             </tbody>
           </table>
         </div>
+        <nav className="recruitment-pagination" aria-label="Pagination des recrutements"><span>{filteredRows.length ? (currentPage-1)*10+1 : 0}–{Math.min(currentPage*10,filteredRows.length)} sur {filteredRows.length} FPR</span><div><button type="button" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>‹ Précédent</button><strong aria-live="polite">{currentPage} / {pageCount}</strong><button type="button" disabled={currentPage===pageCount} onClick={()=>setPage(currentPage+1)}>Suivant ›</button></div></nav>
       </div>
     </section>
   )
