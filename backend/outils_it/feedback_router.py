@@ -119,7 +119,7 @@ def _notify_feedback(collaborateur_id: UUID, actor_id: int) -> None:
         if addresses:
             send_application_notification(
                 addresses, "Welcome+ — anomalie IT signalée",
-                "Un dysfonctionnement a été signalé. Consultez les notifications et la fiche de vérification dans Welcome+.",
+                "Un dysfonctionnement concernant un outil IT ou une adresse e-mail professionnelle a été signalé.\nMerci de consulter la fiche de vérification dans Welcome+ afin de prendre connaissance du signalement et d’assurer son suivi.\nLes informations du collaborateur et les commentaires sont disponibles dans votre espace sécurisé.",
             )
     except (psycopg.Error, HTTPException, EmailConfigurationError, EmailDeliveryError):
         logger.exception("Impossible d'envoyer la notification de vérification IT.")
