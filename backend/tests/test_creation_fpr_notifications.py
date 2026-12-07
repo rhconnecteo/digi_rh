@@ -36,8 +36,12 @@ class SendSignatureNotificationTests(unittest.TestCase):
         message = smtp.send_message.call_args.args[0]
         self.assertEqual(message["To"], "finance@example.com")
         self.assertEqual(message["Bcc"], "finance2@example.com")
-        self.assertIn("https://fpr.example.com", message.get_content())
-        self.assertIn("Finance", message.get_content())
+        self.assertIn("https://fpr.example.com", message.get_body(preferencelist=('plain',)).get_content())
+        self.assertIn("Finance", message.get_body(preferencelist=('plain',)).get_content())
+        html = message.get_body(preferencelist=("html",)).get_content()
+        self.assertIn("Accéder à Welcome+", html)
+        self.assertIn("https://fpr.example.com", html)
+        self.assertIn("CONNECTEO", html)
 
     @patch.dict(os.environ, {}, clear=True)
     def test_requires_smtp_credentials_and_frontend_url(self) -> None:
@@ -65,8 +69,8 @@ class SendSignatureNotificationTests(unittest.TestCase):
 
         message = smtp.send_message.call_args.args[0]
         self.assertIn("préparation RH requise", message["Subject"])
-        self.assertIn("compléter les informations RH manquantes", message.get_content())
-        self.assertIn("DG ou DIROP", message.get_content())
+        self.assertIn("compléter les informations RH manquantes", message.get_body(preferencelist=('plain',)).get_content())
+        self.assertIn("DG ou DIROP", message.get_body(preferencelist=('plain',)).get_content())
 
     @patch.dict(
         os.environ,
