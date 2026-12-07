@@ -265,3 +265,16 @@
 .profile-admin-tabs button[aria-pressed=true]{background:var(--ink);color:white}
 .fpr-profile-dialog.fpr-profile-admin-dialog{width:min(100%,1500px);max-height:calc(100svh - 48px);overflow:auto}
 .fpr-profile-admin-dialog .fpr-user-administration{min-width:0}
+
+/* One scroll surface for account settings */
+html.welcome-profile-open,html.welcome-profile-open body{overflow:hidden!important}
+html.welcome-profile-open .app-shell>main{overflow:hidden!important}
+.fpr-profile-backdrop{overflow:hidden;box-sizing:border-box}
+.fpr-profile-dialog.fpr-profile-admin-dialog{max-height:100%;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a9b8c9 transparent}
+.fpr-profile-dialog::-webkit-scrollbar{width:7px;height:7px}
+.fpr-profile-dialog::-webkit-scrollbar-track{background:transparent}
+.fpr-profile-dialog::-webkit-scrollbar-thumb{background:#a9b8c9;border-radius:999px;border:1px solid transparent;background-clip:padding-box}
+.fpr-profile-dialog::-webkit-scrollbar-thumb:hover{background:#70859b}
+.admin-create-tabs{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 20px}
+.admin-create-tabs button{border:0;border-radius:999px;background:var(--bg);color:var(--ink);box-shadow:var(--clay);padding:12px 20px;font:700 14px var(--font-body);cursor:pointer}
+.admin-create-tabs button[aria-pressed=true]{background:var(--ink);color:white}
