@@ -84,6 +84,7 @@ function UserAdministration({ onClose }) {
   })
   const [functionForm, setFunctionForm] = useState(emptyFunctionForm)
   const [editing,setEditing]=useState(null)
+  const [creation,setCreation]=useState(null)
   const [passwordEdits, setPasswordEdits] = useState({})
   const [poleEdits, setPoleEdits] = useState({})
   const [error, setError] = useState('')
@@ -136,6 +137,7 @@ function UserAdministration({ onClose }) {
       }
       setUsers((current) => [...current, result].sort((a, b) => a.role.localeCompare(b.role)))
       setForm({ matricule: '', username: '', email: '', display_name: '', role: 'demandeur', poles: [], password: '' })
+      setCreation(null)
       playSuccessSound()
       setNotice(`Le compte ${result.username} a été créé.`)
     } catch (saveError) {
@@ -164,6 +166,7 @@ function UserAdministration({ onClose }) {
         throw new Error(getApiErrorMessage(result.detail, 'L’ajout de la fonction a échoué.'))
       }
       setFunctionForm(emptyFunctionForm)
+      setCreation(null)
       playSuccessSound()
       setNotice(`La fonction ${result.fonction} a été ajoutée au catalogue.`)
     } catch (saveError) {
@@ -254,7 +257,11 @@ function UserAdministration({ onClose }) {
         <button type="button" onClick={onClose}>Fermer</button>
       </header>
 
-      <form className="fpr-user-create-form" onSubmit={createUser}>
+      <nav className="admin-create-tabs" aria-label="Actions de création">
+        <button type="button" aria-pressed={creation==='user'} onClick={()=>{setEditing(null);setCreation(v=>v==='user'?null:'user')}}>＋ Créer un compte</button>
+        <button type="button" aria-pressed={creation==='function'} onClick={()=>{setEditing(null);setCreation(v=>v==='function'?null:'function')}}>＋ Créer une fonction</button>
+      </nav>
+      {creation==='user' && <form className="fpr-user-create-form" onSubmit={createUser}>
         <h3>Créer un compte</h3>
         <div className="creation-fpr-fields">
           <label className="form-field">
@@ -325,9 +332,9 @@ function UserAdministration({ onClose }) {
         <button type="submit" disabled={isSaving}>
           {isSaving ? 'Création…' : 'Créer le compte'}
         </button>
-      </form>
+      </form>}
 
-      <form className="fpr-function-create-form" onSubmit={createFunction}>
+      {creation==='function' && <form className="fpr-function-create-form" onSubmit={createFunction}>
         <h3>Ajouter une fonction au catalogue FPR</h3>
         <div className="creation-fpr-fields">
           <label className="form-field">
@@ -380,13 +387,14 @@ function UserAdministration({ onClose }) {
         <button type="submit" disabled={isSavingFunction}>
           {isSavingFunction ? 'Ajout…' : 'Ajouter la fonction'}
         </button>
-      </form>
+      </form>}
 
       {error && <p className="form-feedback form-error" role="alert">{error}</p>}
       {notice && <p className="fpr-users-notice" role="status">{notice}</p>}
 
-      {editing && <form className="fpr-user-create-form" onSubmit={e=>{e.preventDefault();const changes={matricule:editing.matricule,poles:editing.poles};if(editing.role!=="admin")changes.role=editing.role;if(editing.pending)changes.registration_status="approved";updateUser(editing.id,changes)}}>
+      {editing && <form className="fpr-user-create-form" onSubmit={e=>{e.preventDefault();const changes={matricule:editing.matricule,poles:roleRequiresPoles(editing.role)?editing.poles:[],username:editing.username,email:editing.email,display_name:editing.display_name};if(roleRequiresPoles(editing.role)&&!editing.poles.length){setError("Attribuez au moins un pôle.");return};if(editing.role!=="admin")changes.role=editing.role;if(editing.pending)changes.registration_status="approved";updateUser(editing.id,changes)}}>
         <h3>Modifier le compte</h3>
+        <div className="creation-fpr-fields">{[["username","Nom d’utilisateur"],["display_name","Nom et prénom"],["email","Adresse e-mail"]].map(([key,label])=><label className="form-field" key={key}>{label}<input required type={key==="email"?"email":"text"} minLength={key==="username"?3:1} maxLength={255} value={editing[key]} onChange={e=>setEditing(p=>({...p,[key]:e.target.value}))}/></label>)}</div>
         <label className="form-field">Matricule<input required value={editing.matricule} onChange={e=>setEditing(p=>({...p,matricule:e.target.value.toUpperCase()}))}/></label>
         <label className="form-field">Rôle<select disabled={editing.role==="admin"} value={editing.role} onChange={e=>setEditing(p=>({...p,role:e.target.value}))}>{editing.role==="admin"&&<option value="admin">Administrateur</option>}{roleOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
         {editing.role!=="admin"&&<PoleSelector selectedPoles={editing.poles} onChange={poles=>setEditing(p=>({...p,poles}))}/>}
@@ -411,7 +419,7 @@ function UserAdministration({ onClose }) {
                 <td>{account.poles?.join(", ") || (account.role === "admin" ? "—" : "Non requis")}</td>
                 <td>{account.registration_status === 'pending' ? 'En attente' : account.registration_status === 'rejected' ? 'Refusé' : account.is_active ? 'Actif' : 'Désactivé'}</td>
                 <td>
-                  <div className="fpr-user-actions"><button type="button" onClick={()=>setEditing({id:account.id,matricule:account.matricule||account.registration_matricule||"",role:account.role,poles:account.poles||[],pending:account.registration_status==="pending"})}>Modifier</button>{account.registration_status === "pending" && <><button disabled={updatingUserId !== null} onClick={()=>setEditing({id:account.id,matricule:account.matricule||account.registration_matricule||"",role:account.role,poles:account.poles||[],pending:true})}>Valider</button><button disabled={updatingUserId !== null} onClick={()=>updateUser(account.id,{registration_status:"rejected"})}>Refuser</button></>}
+                  <div className="fpr-user-actions"><button type="button" onClick={()=>{setCreation(null);setEditing({id:account.id,username:account.username,display_name:account.display_name,email:account.email,matricule:account.matricule||account.registration_matricule||"",role:account.role,poles:account.poles||[],pending:account.registration_status==="pending"})}}>Modifier</button>{account.registration_status === "pending" && <><button disabled={updatingUserId !== null} onClick={()=>{setCreation(null);setEditing({id:account.id,username:account.username,display_name:account.display_name,email:account.email,matricule:account.matricule||account.registration_matricule||"",role:account.role,poles:account.poles||[],pending:true})}}>Valider</button><button disabled={updatingUserId !== null} onClick={()=>updateUser(account.id,{registration_status:"rejected"})}>Refuser</button></>}
                     <button
                       type="button"
                       disabled={updatingUserId !== null || deletingUserId !== null}
