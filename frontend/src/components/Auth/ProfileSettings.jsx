@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { readJsonResponse } from '../../api'
 import { playSuccessSound } from '../../uiFeedback'
 import { SignaturePad } from '../creation_fpr/Formulaire/Formulaire'
@@ -16,6 +16,11 @@ function ProfileSettings({ user, onClose, onSaved, onLogout, initialAdministrati
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    document.documentElement.classList.add('welcome-profile-open')
+    return () => document.documentElement.classList.remove('welcome-profile-open')
+  }, [])
 
   function loadPhoto(event) {
     const input = event.currentTarget
