@@ -370,6 +370,10 @@ class UpdateUserRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     matricule: str | None = Field(default=None, max_length=80)
 
+    username: str | None = Field(default=None, min_length=3, max_length=255)
+    display_name: str | None = Field(default=None, min_length=1, max_length=255)
+    email: str | None = Field(default=None, min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
     password: str | None = Field(default=None, min_length=12, max_length=128)
     is_active: bool | None = None
     registration_status: Literal["approved", "rejected"] | None = None
@@ -855,6 +859,10 @@ def update_user(
         )
     updates = []
     values: list[object] = []
+    for column, value in (("nom_utilisateur", payload.username), ("nom_prenom", payload.display_name), ("email", payload.email.lower() if payload.email else None)):
+        if value is not None:
+            updates.append(f"{column} = %s")
+            values.append(value)
     if payload.role is not None:
         if user["id"] == user_id or payload.role == "admin":
             raise HTTPException(status_code=400, detail="Modification du rôle administrateur interdite.")
@@ -879,7 +887,7 @@ def update_user(
     if payload.poles is not None:
         updates.append("pole = %s")
         values.append(json.dumps(payload.poles, ensure_ascii=False))
-    if payload.registration_status is None and (payload.password is not None or payload.is_active is not None or payload.role is not None or payload.poles is not None or "matricule" in payload.model_fields_set):
+    if payload.registration_status is None and (payload.username is not None or payload.password is not None or payload.is_active is not None or payload.role is not None or payload.poles is not None or "matricule" in payload.model_fields_set):
         updates.append("session_version = session_version + 1")
     if not updates:
         raise HTTPException(
@@ -889,6 +897,7 @@ def update_user(
     values.extend([user_id, payload.registration_status is not None or payload.is_active is None, payload.registration_status is not None])
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+            previous = connection.execute("SELECT nom_utilisateur FROM utilisateurs WHERE id = %s FOR UPDATE", (user_id,)).fetchone()
             updated = connection.execute(
                 f"""
                 UPDATE utilisateurs
@@ -899,8 +908,10 @@ def update_user(
                 """,
                 values,
             ).fetchone()
+            if updated and previous and payload.username is not None and previous["nom_utilisateur"] != updated["username"]:
+                connection.execute("UPDATE identification_collaborateur SET login = %s WHERE login = %s", (updated["username"], previous["nom_utilisateur"]))
     except psycopg.errors.UniqueViolation as error:
-        raise HTTPException(status_code=409, detail="Ce matricule est déjà attribué.") from error
+        raise HTTPException(status_code=409, detail="Ce matricule, nom, identifiant ou e-mail est déjà attribué.") from error
     except psycopg.OperationalError as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
