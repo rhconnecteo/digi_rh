@@ -1,3 +1,4 @@
+import { useSessionState } from '../../../useSessionState'
 import { useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage, readJsonResponse } from '../../../api'
 import { playSuccessSound } from '../../../uiFeedback'
@@ -278,12 +279,14 @@ function Collaborateurs({
   const [loadedSelectedFprId, setLoadedSelectedFprId] = useState('')
   const [collaborators, setCollaborators] = useState([])
   const [form, setForm] = useState(emptyForm)
-  const [activeSection, setActiveSection] = useState(() => (
+  const [savedSection, setActiveSection] = useSessionState(`collaborator-tab:${user?.id}:${suppliedFprs === undefined}`, () => (
     ['hrbp', 'hro'].includes(pendingTaskRequest?.action)
       ? pendingTaskRequest.action
       : suppliedFprs === undefined ? 'collaborateur' : 'liste'
   ))
-  const [activeCollaboratorSection, setActiveCollaboratorSection] = useState('info')
+  const activeSection = user?.role === 'collaborateur' ? 'collaborateur' : ['hrbp','hro'].includes(savedSection) && user?.role !== 'rh' ? 'liste' : savedSection
+  useEffect(()=>{if(['hrbp','hro'].includes(pendingTaskRequest?.action) && user?.role==='rh') setActiveSection(pendingTaskRequest.action)},[pendingTaskRequest,user?.role,setActiveSection])
+  const [activeCollaboratorSection, setActiveCollaboratorSection] = useSessionState(`collaborator-detail:${user?.id}`,'info')
   const [hrbpSelectedIds, setHrbpSelectedIds] = useState([])
   const [hroSelectedIds, setHroSelectedIds] = useState([])
   const [hrbpGroupValues, setHrbpGroupValues] = useState({})
