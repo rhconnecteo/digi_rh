@@ -98,6 +98,10 @@ function UserAdministration({ onClose }) {
   const [isSavingFunction, setIsSavingFunction] = useState(false)
   const [updatingUserId, setUpdatingUserId] = useState(null)
   const [deletingUserId, setDeletingUserId] = useState(null)
+  const [deleteTarget,setDeleteTarget]=useState(null)
+  const [deleteError,setDeleteError]=useState('')
+  const deleteDialog=useRef(null)
+  useEffect(()=>{if(deleteTarget&&!deleteDialog.current?.open)deleteDialog.current?.showModal()},[deleteTarget])
 
   const loadUsers = useCallback(async () => {
     setIsLoading(true)
@@ -145,7 +149,6 @@ function UserAdministration({ onClose }) {
       playSuccessSound()
       setNotice(`Le compte ${result.username} a été créé.`)
       window.dispatchEvent(new Event('fpr:tasks-changed'))
-      await loadUsers()
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Une erreur inattendue s’est produite.')
     } finally {
@@ -208,7 +211,6 @@ function UserAdministration({ onClose }) {
       window.dispatchEvent(new Event("fpr:tasks-changed"))
       playSuccessSound()
       setNotice(changes.registration_status === 'approved' ? `Le compte ${result.username} est validé et actif.` : changes.registration_status === 'rejected' ? `Le compte ${result.username} a été refusé.` : `Le compte ${result.username} a été mis à jour.`)
-      await loadUsers()
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'Une erreur inattendue s’est produite.')
     } finally {
@@ -218,11 +220,7 @@ function UserAdministration({ onClose }) {
 
   async function deleteUser(account) {
     if (updatingUserId !== null || deletingUserId !== null) return
-    const confirmed = window.confirm(
-      `Supprimer définitivement le compte ${account.username} ?\n\n`
-      + 'Un compte associé à un ou plusieurs FPR ne pourra pas être supprimé.',
-    )
-    if (!confirmed) return
+    setDeleteError('')
 
     setDeletingUserId(account.id)
     setError('')
@@ -233,7 +231,7 @@ function UserAdministration({ onClose }) {
       if (!response.ok) {
         throw new Error(getApiErrorMessage(result.detail, 'La suppression du compte a échoué.'))
       }
-      setUsers((current) => current.filter((item) => item.id !== result.id))
+      setUsers((current) => current.filter((item) => String(item.id) !== String(account.id)))
       setPasswordEdits((current) => {
         const next = { ...current }
         delete next[account.id]
@@ -246,10 +244,10 @@ function UserAdministration({ onClose }) {
       })
       playSuccessSound()
       setNotice(`Le compte ${result.username} a été supprimé.`)
+      setDeleteTarget(null)
       window.dispatchEvent(new Event('fpr:tasks-changed'))
-      await loadUsers()
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Une erreur inattendue s’est produite.')
+      setDeleteError(deleteError instanceof Error ? deleteError.message : 'Une erreur inattendue s’est produite.')
     } finally {
       setDeletingUserId(null)
     }
@@ -257,6 +255,12 @@ function UserAdministration({ onClose }) {
 
   return (
     <section className="fpr-users-admin" aria-label="Administration FPR">
+      {deleteTarget && <dialog ref={deleteDialog} className="welcome-delete-dialog" aria-labelledby="welcome-delete-title" onCancel={e=>{e.preventDefault();if(deletingUserId===null)setDeleteTarget(null)}}>
+        <div className="welcome-delete-heading"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><button type="button" aria-label="Fermer" disabled={deletingUserId!==null} onClick={()=>setDeleteTarget(null)}>×</button></div>
+        <h2 id="welcome-delete-title">Supprimer ce compte ?</h2><p><strong>{deleteTarget.display_name}</strong> ({deleteTarget.username})</p><p>Cette action est irréversible. Un compte associé à une FPR ne pourra pas être supprimé.</p>
+        {deleteError&&<p role="alert" className="welcome-delete-error">{deleteError}</p>}
+        <div className="welcome-delete-actions"><button type="button" autoFocus disabled={deletingUserId!==null} onClick={()=>setDeleteTarget(null)}>Annuler</button><button type="button" disabled={deletingUserId!==null} onClick={()=>deleteUser(deleteTarget)}>{deletingUserId!==null?'Suppression…':'Supprimer le compte'}</button></div>
+      </dialog>}
       <header className="fpr-users-admin-heading">
         <div>
           <span>Administration</span>
@@ -442,7 +446,7 @@ function UserAdministration({ onClose }) {
                       type="button"
                       className="fpr-user-delete"
                       disabled={updatingUserId !== null || deletingUserId !== null}
-                      onClick={() => deleteUser(account)}
+                      onClick={() => {setDeleteError('');setDeleteTarget(account)}}
                     >
                       {deletingUserId === account.id ? 'Suppression…' : 'Supprimer'}
                     </button>
