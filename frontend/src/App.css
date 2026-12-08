@@ -119,3 +119,5 @@
 
 
 .app-shell [class$="-eyebrow"],.app-shell .brand-caption{display:none!important}
+
+.welcome-session-start{min-height:100svh;display:grid;place-items:center;background:var(--bg,#eef2f8)}.welcome-session-start span{width:30px;height:30px;border:3px solid #0b7a5e22;border-top-color:#0b7a5e;border-radius:50%;animation:welcome-session-spin .75s linear infinite;opacity:0;animation-delay:.25s;animation-fill-mode:forwards}@keyframes welcome-session-spin{from{opacity:1;transform:rotate(0)}to{opacity:1;transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.welcome-session-start span{animation:none;opacity:1}}
