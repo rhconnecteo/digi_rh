@@ -186,3 +186,16 @@
     animation: none;
   }
 }
+
+.app-shell .notification-center .notification-center-toggle{position:relative;width:48px;height:48px;min-height:48px;padding:0!important;justify-content:center;border-radius:50%!important;gap:0}
+.notification-center-toggle .notification-center-count{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px}
+.notification-center-toggle svg{width:22px;height:22px}
+.notification-center-panel{bottom:58px}
+.notification-dancer{position:absolute;bottom:54px;right:-8px;width:86px;height:104px;pointer-events:none;overflow:visible}
+.notification-dancer-body{transform-origin:50px 80px;animation:welcome-horse-bounce .55s ease-in-out infinite}
+.notification-dancer-arms{transform-origin:50px 50px;animation:welcome-horse-arms .55s ease-in-out infinite}
+.notification-dancer-legs{transform-origin:50px 76px;animation:welcome-horse-legs .55s ease-in-out infinite}
+@keyframes welcome-horse-bounce{0%,100%{transform:translate(-5px,0) rotate(-5deg)}50%{transform:translate(5px,-7px) rotate(5deg)}}
+@keyframes welcome-horse-arms{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
+@keyframes welcome-horse-legs{0%,100%{transform:scaleX(.85)}50%{transform:scaleX(1.12)}}
+@media(prefers-reduced-motion:reduce){.notification-dancer-body,.notification-dancer-arms,.notification-dancer-legs{animation:none}}
