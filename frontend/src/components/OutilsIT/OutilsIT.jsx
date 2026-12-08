@@ -1,3 +1,4 @@
+import { useSessionState } from '../../useSessionState'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage, readJsonResponse } from '../../api'
 import './OutilsIT.css'
@@ -66,7 +67,7 @@ async function requestJson(url, options = {}) {
 function OutilsIT() {
   const [collaborators, setCollaborators] = useState([])
   const [catalog, setCatalog] = useState([])
-  const [activeTab, setActiveTab] = useState('dossier')
+  const [activeTab, setActiveTab] = useSessionState('it-tab','dossier')
   const [selectedId, setSelectedId] = useState('')
   const [isDossierDialogOpen, setIsDossierDialogOpen] = useState(false)
   const [search, setSearch] = useState('')
