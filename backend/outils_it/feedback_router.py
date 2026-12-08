@@ -20,6 +20,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/test-outils", tags=["Test d'outil et retour"])
 PRIVILEGED_ROLES = {"admin", "rh", "it", "dirop"}
 
+
+def _require_feedback_manager(user):
+    if user.get("role") != "manager":
+        raise HTTPException(status_code=403, detail="Ce module est réservé au supérieur hiérarchique.")
+
 FPR_LATERAL_JOIN = """
     LEFT JOIN LATERAL (
         SELECT cf.fonction, cf.direction AS rattachement, cf.pole,
@@ -38,6 +43,8 @@ MANAGER_ACCESS_CONDITION = """
         SELECT COUNT(*)
         FROM utilisateurs AS candidates
         WHERE candidates.is_active = TRUE
+          AND candidates.role = 'manager'
+          AND candidates.registration_status = 'approved'
           AND LOWER(BTRIM(candidates.matricule)) =
               LOWER(BTRIM(fpr.superieur_hierarchique))
     ) = 1
@@ -46,6 +53,7 @@ MANAGER_ACCESS_CONDITION = """
         FROM utilisateurs AS manager
         WHERE manager.id = %s
           AND manager.is_active = TRUE
+          AND manager.role = 'manager'
           AND manager.registration_status = 'approved'
           AND NULLIF(BTRIM(manager.matricule), '') IS NOT NULL
           AND LOWER(BTRIM(manager.matricule)) =
@@ -82,8 +90,7 @@ def _ensure_feedback_access(
     user: dict[str, object],
     collaborateur_id: UUID,
 ) -> None:
-    if user.get("role") in PRIVILEGED_ROLES:
-        return
+    _require_feedback_manager(user)
 
     authorized = connection.execute(
         f"""
@@ -127,6 +134,7 @@ def _notify_feedback(collaborateur_id: UUID, actor_id: int) -> None:
 
 @router.get("", response_model=list[CollaborateurRetourOutilsResponse])
 def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsResponse]:
+    _require_feedback_manager(user)
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
             query = f"""
