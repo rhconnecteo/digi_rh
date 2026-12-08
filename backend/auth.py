@@ -361,7 +361,13 @@ class CreateUserRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_poles_for_fpr_roles(self) -> "CreateUserRequest":
-        if self.role not in {"collaborateur", "it", "manager"} and not self.poles:
+        if self.role in {"rh", "dg", "finance", "it"}:
+            self.poles = list(AUTHORIZED_POLES)
+        elif self.role in {"collaborateur", "manager"}:
+            self.poles = []
+        elif self.role == "dirop":
+            self.poles = [p for p in self.poles if p in {"YAS", "MVOLA", "OPEN FIELD", "SUPPORT"}]
+        if self.role in {"demandeur", "dirop"} and not self.poles:
             raise ValueError("Attribuez au moins un pôle autorisé au compte.")
         return self
 
@@ -502,8 +508,12 @@ def _parse_user_poles(value: object) -> list[str]:
 
 
 def authorized_poles_for_user(user: dict[str, object]) -> list[str] | None:
-    if user.get("role") == "manager":
+    if user.get("role") in {"manager", "collaborateur"}:
         return []
+    if user.get("role") in {"rh", "dg", "finance", "it"}:
+        return list(AUTHORIZED_POLES)
+    if user.get("role") == "dirop":
+        return [p for p in _parse_user_poles(user.get("poles", user.get("pole"))) if p in {"YAS", "MVOLA", "OPEN FIELD", "SUPPORT"}]
     if user["role"] == "admin":
         return None
     poles = user.get("poles")
@@ -1011,7 +1021,13 @@ def register(payload: RegistrationRequest) -> dict[str, str]:
     if payload.role == "admin":
         raise HTTPException(status_code=422, detail="Ce rôle ne peut pas être demandé.")
     poles = _normalize_poles(payload.poles)
-    if payload.role not in {"collaborateur", "it", "manager"} and not poles:
+    if payload.role in {"rh", "dg", "finance", "it"}:
+        poles = list(AUTHORIZED_POLES)
+    elif payload.role in {"collaborateur", "manager"}:
+        poles = []
+    elif payload.role == "dirop":
+        poles = [p for p in poles if p in {"YAS", "MVOLA", "OPEN FIELD", "SUPPORT"}]
+    if payload.role in {"demandeur", "dirop"} and not poles:
         raise HTTPException(status_code=422, detail="Choisissez au moins un pôle.")
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
