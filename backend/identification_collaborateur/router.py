@@ -3,7 +3,7 @@ import os
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import BackgroundTasks, APIRouter, HTTPException, Query, Request, status
 from psycopg.rows import dict_row
 
 from auth import (
@@ -11,6 +11,7 @@ from auth import (
     authorized_poles_for_user,
 )
 from database import psycopg_connection_url
+from workflow_notifications import notify_workflow
 from identification_collaborateur.schemas import (
     CompteCollaborateurBatchRequest,
     CompteCollaborateurRequest,
@@ -637,10 +638,12 @@ def update_rattachements_batch(
 
 @router.put("/compte/batch", response_model=list[IdentificationCollaborateurResponse])
 def update_comptes_batch(
+    background_tasks: BackgroundTasks,
     payload: CompteCollaborateurBatchRequest,
     user: CurrentUser,
 ) -> list[IdentificationCollaborateurResponse]:
     _require_rh(user)
+    mail_events = []
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
@@ -673,6 +676,8 @@ def update_comptes_batch(
                         (item.login, item.mail_yas, item.mail_cnto, collaborator["id"]),
                     ).fetchone()
                     updated_rows.append(updated)
+                    if updated['mail_cnto'] and not collaborator['mail_cnto']:
+                        mail_events.append(updated)
     except HTTPException:
         raise
     except psycopg.OperationalError as error:
@@ -687,6 +692,8 @@ def update_comptes_batch(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="La mise à jour groupée des comptes a échoué.",
         ) from error
+    for row in mail_events:
+        background_tasks.add_task(notify_workflow, _get_database_url(), 'mail', row['matricule_cnto'], row['nom_fpr'])
     return [IdentificationCollaborateurResponse(**row) for row in updated_rows]
 
 
@@ -820,6 +827,7 @@ def update_rattachement(
 
 @router.put("/{collaborateur_id}/compte", response_model=IdentificationCollaborateurResponse)
 def update_compte(
+    background_tasks: BackgroundTasks,
     collaborateur_id: UUID,
     payload: CompteCollaborateurRequest,
     user: CurrentUser,
@@ -830,7 +838,7 @@ def update_compte(
             with connection.transaction():
                 collaborator = connection.execute(
                     """
-                    SELECT nom_fpr, login
+                    SELECT nom_fpr, login, mail_cnto
                     FROM identification_collaborateur
                     WHERE id = %s
                     FOR UPDATE
@@ -889,4 +897,6 @@ def update_compte(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Collaborateur introuvable.",
         )
+    if updated['mail_cnto'] and not collaborator['mail_cnto']:
+        background_tasks.add_task(notify_workflow, _get_database_url(), 'mail', updated['matricule_cnto'], updated['nom_fpr'])
     return IdentificationCollaborateurResponse(**updated)
