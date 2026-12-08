@@ -88,7 +88,7 @@ function NotificationCenter({ user, onOpenPendingTask }) {
   useEffect(()=>{
     if(user.role!=="admin")return
     let active=true;let previous=null
-    async function refresh(){try{const r=await fetch("/api/auth/users");if(!r.ok)return;const rows=await readJsonResponse(r);if(!active||!Array.isArray(rows))return;const pending=rows.filter(u=>u.registration_status==="pending");const ids=new Set(pending.map(u=>u.id));if(previous&&pending.some(u=>!previous.has(u.id)))playUiSound();previous=ids;setRegistrations(pending.map(u=>({id:"registration-"+u.id,destination:"administration",task:"Nouveau compte à valider",context:[u.display_name,u.registration_matricule,u.role].filter(Boolean).join(" · ")})))}catch{}}
+    async function refresh(){try{const r=await fetch("/api/auth/users", { cache: "no-store" });if(!r.ok)return;const rows=await readJsonResponse(r);if(!active||!Array.isArray(rows))return;const pending=rows.filter(u=>u.registration_status==="pending");const ids=new Set(pending.map(u=>u.id));if(previous&&pending.some(u=>!previous.has(u.id)))playUiSound();previous=ids;setRegistrations(pending.map(u=>({id:"registration-"+u.id,destination:"administration",task:"Nouveau compte à valider",context:[u.display_name,u.registration_matricule,u.role].filter(Boolean).join(" · ")})))}catch{}}
     refresh();const timer=setInterval(refresh,30000);window.addEventListener("fpr:tasks-changed",refresh);window.addEventListener("focus",refresh);return()=>{active=false;clearInterval(timer);window.removeEventListener("fpr:tasks-changed",refresh);window.removeEventListener("focus",refresh)}
   },[user])
   const [anomalies,setAnomalies]=useState([])
@@ -97,7 +97,7 @@ function NotificationCenter({ user, onOpenPendingTask }) {
     let active=true
     async function refresh(){
       try{
-        const response=await fetch('/api/test-outils')
+        const response=await fetch('/api/test-outils', { cache: 'no-store' })
         if(!response.ok) return
         const rows=await readJsonResponse(response)
         if(active && Array.isArray(rows)) setAnomalies(rows.flatMap(c=>[
@@ -131,9 +131,9 @@ function NotificationCenter({ user, onOpenPendingTask }) {
       requestController = new AbortController()
       try {
         const responses = await Promise.all([
-          fetch('/api/creation-fpr', { signal: requestController.signal }),
+          fetch('/api/creation-fpr', { cache: 'no-store', signal: requestController.signal }),
           ...(user.role === 'rh'
-            ? [fetch('/api/identification-collaborateur', { signal: requestController.signal })]
+            ? [fetch('/api/identification-collaborateur', { cache: 'no-store', signal: requestController.signal })]
             : []),
         ])
         const results = await Promise.all(responses.map(readJsonResponse))
