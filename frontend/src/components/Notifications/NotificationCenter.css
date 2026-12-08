@@ -199,3 +199,5 @@
 @keyframes welcome-horse-arms{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
 @keyframes welcome-horse-legs{0%,100%{transform:scaleX(.85)}50%{transform:scaleX(1.12)}}
 @media(prefers-reduced-motion:reduce){.notification-dancer-body,.notification-dancer-arms,.notification-dancer-legs{animation:none}}
+
+.notification-dancer-wrap{position:absolute;bottom:54px;right:0;width:100px;height:132px}.notification-dancer-wrap .notification-dancer{bottom:0;right:0;width:100px;height:120px}.notification-dancer-close{position:absolute;right:0;top:0;z-index:2;width:24px;height:24px;border:0;border-radius:50%;background:var(--ink,#1f2a44);color:white;cursor:pointer;font-size:18px;line-height:1}
