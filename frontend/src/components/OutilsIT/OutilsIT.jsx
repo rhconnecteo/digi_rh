@@ -141,19 +141,23 @@ function OutilsIT() {
   )
 
   const metrics = useMemo(() => {
-    const people = [0,0,0,0], tools = [0,0,0,0], months = {}
+    const people = [0,0,0,0], tools = [0,0,0,0], compliance = [0,0,0], months = {}
     for (const item of collaborators) {
       const rows = item.dossier?.outils || []
       const deadline = toolDeadline(item.date_embauche)
       const late = Boolean(deadline && deadline < today())
       const completed = item.dossier?.ne_pas_creer_outils || (rows.length > 0 && rows.every(t => t.statut === 'Terminé'))
       people[completed ? 0 : late ? 2 : rows.length ? 1 : 3]++
+      if (!item.dossier?.ne_pas_creer_outils && deadline) {
+        const finished = rows.length > 0 && rows.every(t => t.statut === 'Terminé' && t.date_fin)
+        compliance[!finished ? 2 : rows.some(t => t.date_fin > deadline) ? 1 : 0]++
+      }
       for (const t of rows) {const limit=toolDeadline(t.date_debut,5);const overdue=limit && (t.date_fin || today())>limit;tools[overdue ? 2 : t.statut === 'Terminé' ? 0 : t.date_debut ? 1 : 3]++}
       const month = item.date_embauche?.slice(0,7) || 'Sans date'
       const m = months[month] ||= {people:0,tools:0}
       m.people++; m.tools += rows.length
     }
-    return {people,tools,months:Object.entries(months).sort(([a],[b])=>a.localeCompare(b)),total:collaborators.length}
+    return {people,tools,compliance,months:Object.entries(months).sort(([a],[b])=>a.localeCompare(b)),total:collaborators.length}
   }, [collaborators])
 
   function updateToolRow(key, field, value) {
@@ -908,16 +912,16 @@ function MetricCard({ label, value, isWarning = false }) {
 
 const IT_COLORS = ['#168b70','#e5ae43','#d75b58','#a0aeb9']
 const IT_LABELS = ['Finalisés','En cours','Délai dépassé','Non démarrés']
-function ITDistribution({title,values,donut=false}) {
-  const labels = donut ? IT_LABELS : ["Dossiers finalisés","Création en cours","Délai dépassé","En attente d’attribution"]
+function ITDistribution({title,values,donut=false,customLabels,colors=IT_COLORS,centerLabel='Outils attribués'}) {
+  const labels = customLabels || (donut ? IT_LABELS : ["Dossiers finalisés","Création en cours","Délai dépassé","En attente d’attribution"])
   const total = values.reduce((a,b)=>a+b,0)
   let offset = 0
-  const stops = values.map((v,i)=>{const start=offset;offset+=total?v/total*100:0;return IT_COLORS[i]+' '+start+'% '+offset+'%'})
-  return <article className="it-chart-card"><h3>{title}</h3><div className="it-distribution"><div className={'it-pie '+(donut?'it-donut':'')} role="img" aria-label={labels.map((l,i)=>l+': '+values[i]).join(', ')} style={{background:total?'conic-gradient('+stops.join(',')+')':'#e7eeeb'}}>{donut&&<div><strong>{total}</strong><small>Outils attribués</small></div>}</div><div className="it-legend">{values.map((v,i)=><div key={i}><i style={{background:IT_COLORS[i]}}/><span>{labels[i]}</span><b>{v}</b><small>{total?Math.round(v/total*100):0}%</small></div>)}</div></div></article>
+  const stops = values.map((v,i)=>{const start=offset;offset+=total?v/total*100:0;return colors[i]+' '+start+'% '+offset+'%'})
+  return <article className="it-chart-card"><h3>{title}</h3><div className="it-distribution"><div className={'it-pie '+(donut?'it-donut':'')} role="img" aria-label={labels.map((l,i)=>l+': '+values[i]).join(', ')} style={{background:total?'conic-gradient('+stops.join(',')+')':'#e7eeeb'}}>{donut&&<div><strong>{total}</strong><small>{centerLabel}</small></div>}</div><div className="it-legend">{values.map((v,i)=><div key={i}><i style={{background:colors[i]}}/><span>{labels[i]}</span><b>{v}</b><small>{total?Math.round(v/total*100):0}%</small></div>)}</div></div></article>
 }
 function ITCharts({metrics}) {
   const max = Math.max(1,...metrics.months.flatMap(([,m])=>[m.people,m.tools]))
-  return <div className="it-charts"><article className="it-chart-card it-monthly"><h3>Évolution mensuelle des besoins IT</h3><p>Par mois d’embauche · outils attribués</p><div className="it-bar-key"><span>● Collaborateurs</span><span>● Outils à créer (attribués)</span></div><div className="it-bars">{metrics.months.map(([month,m])=><div className="it-month" key={month}><div className="it-bar-pair">{[m.people,m.tools].map((v,i)=><div key={i} className={'it-bar it-bar-'+i} style={{height:(v/max*100)+'%'}} title={String(v)}><b>{v}</b></div>)}</div><small>{month}</small></div>)}</div>{!metrics.months.length&&<p>Aucune donnée disponible.</p>}</article><ITDistribution title="Statut des outils" values={metrics.tools} donut/><ITDistribution title="Avancement des dossiers collaborateurs" values={metrics.people}/></div>
+  return <div className="it-charts"><article className="it-chart-card it-monthly"><h3>Évolution mensuelle des besoins IT</h3><p>Par mois d’embauche · outils attribués</p><div className="it-bar-key"><span>● Collaborateurs</span><span>● Outils à créer (attribués)</span></div><div className="it-bars">{metrics.months.map(([month,m])=><div className="it-month" key={month}><div className="it-bar-pair">{[m.people,m.tools].map((v,i)=><div key={i} className={'it-bar it-bar-'+i} style={{height:(v/max*100)+'%'}} title={String(v)}><b>{v}</b></div>)}</div><small>{month}</small></div>)}</div>{!metrics.months.length&&<p>Aucune donnée disponible.</p>}</article><ITDistribution title="Statut des outils" values={metrics.tools} donut/><ITDistribution title="Avancement des dossiers collaborateurs" values={metrics.people}/><ITDistribution title="Respect des délais des dossiers IT" values={metrics.compliance} donut customLabels={["Dossiers respectés","Dossiers non respectés","Dossiers en cours"]} colors={["#0B7A5E","#C44B55","#D4A72C"]} centerLabel="Dossiers suivis"/></div>
 }
 export default OutilsIT
 
