@@ -134,7 +134,8 @@ def _notify_feedback(collaborateur_id: UUID, actor_id: int) -> None:
 
 @router.get("", response_model=list[CollaborateurRetourOutilsResponse])
 def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsResponse]:
-    _require_feedback_manager(user)
+    if user.get("role") not in PRIVILEGED_ROLES | {"manager"}:
+        raise HTTPException(status_code=403, detail="Accès non autorisé.")
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
             query = f"""
@@ -153,6 +154,7 @@ def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsRespo
                     cat.nom AS outil_nom,
                     dio.ticket,
                     dio.statut AS statut_creation,
+                    dio.date_debut, dio.date_fin,
                     roi.statut AS retour_outil_statut,
                     roi.commentaire AS retour_outil_commentaire,
                     roi.updated_at AS retour_outil_updated_at,
@@ -232,6 +234,8 @@ def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsRespo
                     "nom": row["outil_nom"],
                     "ticket": row["ticket"],
                     "statut_creation": row["statut_creation"],
+                    "date_debut": row["date_debut"],
+                    "date_fin": row["date_fin"],
                     "retour": tool_feedback,
                 }
             )
