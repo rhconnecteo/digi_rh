@@ -501,6 +501,22 @@ def _pole_requires_hro_login(pole: object) -> bool:
     }
 
 
+def _ensure_hiring_closed(connection, nom_fpr):
+    from recrutement.router import ELIGIBLE_FPR
+    row = connection.execute(
+        f"""SELECT 1 FROM creation_fpr cf
+        JOIN processus_recrutement pr ON pr.nom_fpr = cf.nom_fpr
+        WHERE LOWER(BTRIM(cf.nom_fpr)) = LOWER(BTRIM(%s))
+          AND ({ELIGIBLE_FPR})
+          AND COALESCE(pr.annuler, FALSE) = FALSE
+          AND LOWER(BTRIM(pr.phasing)) = 'embauche'
+          AND pr.date_cloture IS NOT NULL
+        LIMIT 1""", (nom_fpr,),
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=409, detail="Le recrutement doit être clôturé pour embauche avant le rattachement HRBP ou la création du compte HRO.")
+
+
 def _hro_login_required(connection, nom_fpr: str | None) -> bool:
     if not nom_fpr or not nom_fpr.strip():
         return False
@@ -588,6 +604,7 @@ def update_rattachements_batch(
                                 f"{item.matricule}, qui n'est pas encore rattaché."
                             ),
                         )
+                    _ensure_hiring_closed(connection, nom_fpr)
                     updated = connection.execute(
                         f"""
                         UPDATE identification_collaborateur
@@ -634,6 +651,7 @@ def update_comptes_batch(
                         item.matricule,
                         user,
                     )
+                    _ensure_hiring_closed(connection, collaborator['nom_fpr'])
                     if (
                         _hro_login_required(connection, collaborator["nom_fpr"])
                         and not str(item.login or collaborator["login"] or "").strip()
@@ -765,6 +783,7 @@ def update_rattachement(
                     )
 
                 resolved_fpr_name = _resolve_fpr_name(connection, user, payload.nom_fpr)
+                _ensure_hiring_closed(connection, resolved_fpr_name)
                 updated = connection.execute(
                     f"""
                     UPDATE identification_collaborateur
@@ -824,6 +843,7 @@ def update_compte(
                         detail="Collaborateur introuvable.",
                     )
                 _ensure_collaborator_access(connection, user, collaborator)
+                _ensure_hiring_closed(connection, collaborator['nom_fpr'])
                 if (
                     _hro_login_required(connection, collaborator["nom_fpr"])
                     and not str(payload.login or collaborator["login"] or "").strip()
