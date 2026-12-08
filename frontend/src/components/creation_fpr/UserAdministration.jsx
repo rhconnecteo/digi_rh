@@ -13,10 +13,11 @@ const roleOptions = [
   ['finance', 'Finance'],
   ['collaborateur', 'Collaborateur'],
   ['it', 'IT'],
+  ['manager', 'Supérieur hiérarchique'],
 ]
 
 function roleRequiresPoles(role) {
-  return !['admin', 'collaborateur', 'it'].includes(role)
+  return !['admin', 'collaborateur', 'it', 'manager'].includes(role)
 }
 
 const authorizedPoles = [
