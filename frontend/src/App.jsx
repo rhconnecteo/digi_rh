@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSessionState } from './useSessionState'
 import Vision360 from './components/Vision360/Vision360'
 import Sidebar from './components/Sidebar/Sidebar'
 import WelcomePage from './components/WelcomePage/WelcomePage'
@@ -48,7 +49,8 @@ function App() {
   const [user, setUser] = useState(null)
   const [sessionError, setSessionError] = useState('')
   const [adminRequest,setAdminRequest]=useState(0)
-  const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [profileAdmin,setProfileAdmin]=useSessionState('profile-admin',false)
+  const [isProfileOpen, setIsProfileOpen] = useSessionState('profile-open', false)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
   const [feedbackCollaboratorId,setFeedbackCollaboratorId]=useState("")
   const [pendingFprTaskRequest, setPendingFprTaskRequest] = useState(null)
@@ -109,7 +111,7 @@ function App() {
   }
 
   function openPendingTask(taskRequest) {
-    if(taskRequest.destination==="administration"&&user.role==="admin"){setAdminRequest(n=>n+1);setIsProfileOpen(true);return}
+    if(taskRequest.destination==="administration"&&user.role==="admin"){setAdminRequest(n=>n+1);setProfileAdmin(true);setIsProfileOpen(true);return}
     if(taskRequest.destination==="it-feedback"){setFeedbackCollaboratorId(taskRequest.collaboratorId);setActiveItem("Test d\u0027outil et retour");return}
     if (taskRequest.destination === 'collaborator') {
       setPendingFprTaskRequest(null)
@@ -140,6 +142,8 @@ function App() {
         return
       }
       setUser(null)
+      try { Object.keys(sessionStorage).filter(k=>k.startsWith('welcome-nav:')).forEach(k=>sessionStorage.removeItem(k)) } catch {}
+      setProfileAdmin(false)
       setActiveItem('Création FPR')
       setIsProfileOpen(false)
       setPendingFprTaskRequest(null)
@@ -211,10 +215,11 @@ function App() {
       {isProfileOpen && (
         <ProfileSettings
           key={adminRequest}
-          initialAdministration={adminRequest>0}
+          initialAdministration={profileAdmin}
+          onAdministrationChange={setProfileAdmin}
           user={user}
           onLogout={logout}
-          onClose={() => {setIsProfileOpen(false);setAdminRequest(0)}}
+          onClose={() => {setIsProfileOpen(false);setAdminRequest(0);setProfileAdmin(false)}}
           onSaved={(updatedUser) => {
             setUser(updatedUser)
             setIsProfileOpen(false)
