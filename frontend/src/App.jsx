@@ -26,6 +26,7 @@ const appItems = [
 const ACTIVE_ITEM_KEY = 'welcome-plus-active-item'
 
 function getAllowedAppItems(role) {
+  if (role === 'manager') return ["Test d'outil et retour"]
   if (role === 'collaborateur') return ['Collaborateur']
   if (role === 'it') return ['Création Outils', "Test d'outil et retour", 'Vision 360°']
   const items = role === 'rh'
@@ -199,7 +200,7 @@ function App() {
           <button type="button" onClick={() => setSessionError('')}>Fermer</button>
         </div>
       )}
-      {user.role !== 'collaborateur' && (
+      {!['collaborateur','manager'].includes(user.role) && (
         <NotificationCenter user={user} onOpenPendingTask={openPendingTask} />
       )}
       <Sidebar
