@@ -133,3 +133,15 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 .app-shell .test-outil-toolbar :is(input,select){width:100%!important;min-width:0;box-sizing:border-box;height:40px!important;min-height:40px!important;margin:0!important}
 .app-shell .test-outil-toolbar button{min-height:40px;align-self:end;margin:0!important}
 .app-shell .test-outil-toolbar>span{align-self:center;text-align:right}
+
+/* Standalone collaborator is a section, not a main element. */
+@media(min-width:800px){
+ #root>.app-shell>.standalone-collaborators{flex:1 1 0;min-width:0;min-height:0!important;height:100%;max-height:100%;box-sizing:border-box;overflow-y:auto!important;overflow-x:hidden;padding-bottom:100px;scrollbar-width:thin;scrollbar-color:#a9b8c9 transparent;overscroll-behavior-y:contain}
+ #root>.app-shell>.standalone-collaborators .collaborator-sticky-header{position:sticky;top:0;z-index:9;background:var(--bg)}
+ #root>.app-shell>.standalone-collaborators .collaborator-sticky-header .workspace-section-nav{position:static}
+ html.welcome-profile-open #root>.app-shell>.standalone-collaborators{overflow:hidden!important}
+}
+@media(max-width:799px){#root>.app-shell>.standalone-collaborators{min-height:0;height:auto;overflow:visible;padding-bottom:100px;min-width:0}}
+.app-shell button:not(:disabled){cursor:pointer;touch-action:manipulation}
+.app-shell button:not(:disabled):active{filter:brightness(.94)}
+.app-shell button:disabled{cursor:not-allowed}
