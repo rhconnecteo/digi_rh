@@ -66,7 +66,7 @@ function App() {
     setIsCheckingSession(true)
     setSessionError('')
     try {
-      const response = await fetch('/api/auth/me')
+      const response = await fetch('/api/auth/me', {cache:'no-store'})
       if (response.status === 401) {
         setUser(null)
         return
@@ -156,9 +156,7 @@ function App() {
 
   if (isCheckingSession && !user) {
     return (
-      <main className="fpr-session-loading" role="status">
-        Vérification de votre session…
-      </main>
+      <main className="welcome-session-start" role="status" aria-label="Chargement"><span aria-hidden="true" /></main>
     )
   }
 
