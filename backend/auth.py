@@ -30,6 +30,7 @@ FprRole = Literal[
     "finance",
     "collaborateur",
     "it",
+    "manager",
 ]
 AUTHORIZED_POLES = (
     "SUPPORT",
@@ -360,7 +361,7 @@ class CreateUserRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_poles_for_fpr_roles(self) -> "CreateUserRequest":
-        if self.role not in {"collaborateur", "it"} and not self.poles:
+        if self.role not in {"collaborateur", "it", "manager"} and not self.poles:
             raise ValueError("Attribuez au moins un pôle autorisé au compte.")
         return self
 
@@ -501,6 +502,8 @@ def _parse_user_poles(value: object) -> list[str]:
 
 
 def authorized_poles_for_user(user: dict[str, object]) -> list[str] | None:
+    if user.get("role") == "manager":
+        return []
     if user["role"] == "admin":
         return None
     poles = user.get("poles")
@@ -599,7 +602,7 @@ CurrentUser = Annotated[dict[str, object], Depends(get_current_user)]
 
 
 def require_fpr_workspace_role(user: CurrentUser) -> None:
-    if user["role"] in {"collaborateur", "it"}:
+    if user["role"] in {"collaborateur", "it", "manager"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Ce compte n'a pas accès à cet espace.",
@@ -739,7 +742,7 @@ def update_profile(
             if target and (payload.role is not None or payload.poles is not None or payload.registration_status == "approved"):
                 effective_role = payload.role or _normalize_role(target["role"])
                 effective_poles = payload.poles if payload.poles is not None else _parse_user_poles(target["pole"])
-                if effective_role not in {"admin", "collaborateur", "it"} and not effective_poles:
+                if effective_role not in {"admin", "collaborateur", "it", "manager"} and not effective_poles:
                     raise HTTPException(status_code=422, detail="Attribuez au moins un pôle.")
             updated = connection.execute(
                 f"""
@@ -1008,7 +1011,7 @@ def register(payload: RegistrationRequest) -> dict[str, str]:
     if payload.role == "admin":
         raise HTTPException(status_code=422, detail="Ce rôle ne peut pas être demandé.")
     poles = _normalize_poles(payload.poles)
-    if payload.role not in {"collaborateur", "it"} and not poles:
+    if payload.role not in {"collaborateur", "it", "manager"} and not poles:
         raise HTTPException(status_code=422, detail="Choisissez au moins un pôle.")
     try:
         with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
