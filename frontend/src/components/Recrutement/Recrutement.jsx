@@ -351,7 +351,7 @@ function Recrutement({ user }) {
           throw new Error(recruitmentResult.detail || 'Impossible de charger les recrutements.')
         }
 
-        setFprs(fprResult)
+        setFprs(fprResult.filter(fpr => fpr.signatures_complete === true && fpr.statut_fpr === 'Validée'))
         setProcesses(recruitmentResult)
         setSelectedName((currentName) =>
           fprResult.some((fpr) => fpr.nom_fpr === currentName)
