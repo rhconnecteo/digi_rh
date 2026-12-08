@@ -17,10 +17,10 @@ const roleOptions = [
 ]
 
 function roleRequiresPoles(role) {
-  return !['admin', 'collaborateur', 'it', 'manager'].includes(role)
+  return ['demandeur','dirop'].includes(role)
 }
 
-const authorizedPoles = [
+const allPoles = [
   'SUPPORT',
   'MVOLA',
   'YAS',
@@ -38,7 +38,8 @@ const emptyFunctionForm = {
   pole: '',
 }
 
-function PoleSelector({ selectedPoles, onChange, username, compact = false }) {
+function PoleSelector({ selectedPoles, onChange, username, compact = false, role }) {
+  const authorizedPoles = role === 'dirop' ? ['YAS','MVOLA','OPEN FIELD','SUPPORT'] : allPoles
   function toggle(pole, isSelected) {
     onChange(isSelected
       ? authorizedPoles.filter((item) => selectedPoles.includes(item) || item === pole)
@@ -311,7 +312,7 @@ function UserAdministration({ onClose }) {
               onChange={(event) => setForm((current) => ({
                 ...current,
                 role: event.target.value,
-                poles: roleRequiresPoles(event.target.value) ? current.poles : [],
+                poles: event.target.value==='dirop' ? current.poles.filter(p=>['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)) : event.target.value==='demandeur' ? current.poles : ['rh','dg','finance','it'].includes(event.target.value)?allPoles:[],
               }))}
             >
               {roleOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
@@ -319,11 +320,11 @@ function UserAdministration({ onClose }) {
           </label>
           {roleRequiresPoles(form.role) ? (
             <PoleSelector
-              selectedPoles={form.poles}
+              role={form.role} selectedPoles={form.poles}
               onChange={(poles) => setForm((current) => ({ ...current, poles }))}
             />
           ) : (
-            <p className="fpr-users-no-poles">Aucun pôle requis pour ce rôle.</p>
+            <p className="fpr-users-no-poles">{['rh','dg','finance','it'].includes(form.role)?'Tous les pôles sont autorisés.':'Aucun pôle requis pour ce rôle.'}</p>
           )}
           <label className="form-field">
             <span>Mot de passe (12 caractères minimum)</span>
@@ -388,7 +389,7 @@ function UserAdministration({ onClose }) {
               required
             >
               <option value="">Sélectionner un pôle…</option>
-              {authorizedPoles.map((pole) => <option value={pole} key={pole}>{pole}</option>)}
+              {allPoles.map((pole) => <option value={pole} key={pole}>{pole}</option>)}
             </select>
           </label>
         </div>
@@ -400,12 +401,12 @@ function UserAdministration({ onClose }) {
       {error && <p className="form-feedback form-error" role="alert">{error}</p>}
       {notice && <p className="fpr-users-notice" role="status">{notice}</p>}
 
-      {editing && <form ref={editFormRef} className="fpr-user-create-form" onSubmit={e=>{e.preventDefault();const changes={matricule:editing.matricule,poles:roleRequiresPoles(editing.role)?editing.poles:[],username:editing.username,email:editing.email,display_name:editing.display_name};if(roleRequiresPoles(editing.role)&&!editing.poles.length){setError("Attribuez au moins un pôle.");return};if(editing.role!=="admin")changes.role=editing.role;if(editing.pending)changes.registration_status="approved";updateUser(editing.id,changes)}}>
+      {editing && <form ref={editFormRef} className="fpr-user-create-form" onSubmit={e=>{e.preventDefault();const changes={matricule:editing.matricule,poles:roleRequiresPoles(editing.role)?editing.poles.filter(p=>editing.role!=='dirop'||['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)):['rh','dg','finance','it'].includes(editing.role)?allPoles:[],username:editing.username,email:editing.email,display_name:editing.display_name};if(roleRequiresPoles(editing.role)&&!editing.poles.length){setError("Attribuez au moins un pôle.");return};if(editing.role!=="admin")changes.role=editing.role;if(editing.pending)changes.registration_status="approved";updateUser(editing.id,changes)}}>
         <h3>{editing.pending ? 'Valider le compte' : 'Modifier le compte'}</h3>
         <div className="creation-fpr-fields">{[["username","Nom d’utilisateur"],["display_name","Nom et prénom"],["email","Adresse e-mail"]].map(([key,label])=><label className="form-field" key={key}>{label}<input required type={key==="email"?"email":"text"} minLength={key==="username"?3:1} maxLength={255} value={editing[key]} onChange={e=>setEditing(p=>({...p,[key]:e.target.value}))}/></label>)}</div>
         <label className="form-field">Matricule<input required value={editing.matricule} onChange={e=>setEditing(p=>({...p,matricule:e.target.value.toUpperCase()}))}/></label>
-        <label className="form-field">Rôle<select disabled={editing.role==="admin"} value={editing.role} onChange={e=>setEditing(p=>({...p,role:e.target.value,poles:roleRequiresPoles(e.target.value)?p.poles:[]}))}>{editing.role==="admin"&&<option value="admin">Administrateur</option>}{roleOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-        {roleRequiresPoles(editing.role)&&<PoleSelector selectedPoles={editing.poles} onChange={poles=>setEditing(p=>({...p,poles}))}/>}
+        <label className="form-field">Rôle<select disabled={editing.role==="admin"} value={editing.role} onChange={e=>setEditing(p=>({...p,role:e.target.value,poles:e.target.value==='dirop'?p.poles.filter(x=>['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(x)):roleRequiresPoles(e.target.value)?p.poles:[]}))}>{editing.role==="admin"&&<option value="admin">Administrateur</option>}{roleOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+        {roleRequiresPoles(editing.role)&&<PoleSelector role={editing.role} selectedPoles={editing.poles} onChange={poles=>setEditing(p=>({...p,poles}))}/>}
         <button type="submit" disabled={updatingUserId!==null}>{updatingUserId!==null?'Enregistrement…':editing.pending?"Valider le compte":"Enregistrer les modifications"}</button> <button type="button" onClick={()=>setEditing(null)}>Annuler</button>
       </form>}
       <div className="fpr-users-table-wrap">
