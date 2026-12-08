@@ -471,8 +471,8 @@ function Collaborateurs({
       const matchedRows = matchExcelRows(rows, (row) => {
         const group = normalizeMatricule(row.matriculeGroupe)
         const dateEmbauche = normalizeExcelDate(row.dateEmbauche)
-        if (group && !/^AXG\d{4}$/.test(group)) {
-          return { errors: ['Matricule groupe invalide (format AXG0000).'] }
+        if (group && !/^AXG\d{6}$/.test(group)) {
+          return { errors: ['Matricule groupe invalide (format AXG000000).'] }
         }
         if (!dateEmbauche) {
           return { errors: ["Date d'embauche obligatoire."] }
@@ -695,14 +695,14 @@ function Collaborateurs({
       : kind === 'matricule'
         ? '(CN|CI)[0-9]{5}'
         : name === 'matricule_groupe'
-          ? 'AXG[0-9]{4}'
+          ? 'AXG[0-9]{6}'
           : undefined
     const placeholder = kind === 'phone'
       ? '3XXXXXXXX'
       : kind === 'matricule'
         ? 'CN00007 ou CI00007'
         : name === 'matricule_groupe'
-          ? 'AXG0000'
+          ? 'AXG000000'
           : undefined
     const profileFieldReadOnly = isSelfService
       && collaborators.length > 0
@@ -772,7 +772,7 @@ function Collaborateurs({
             : kind === 'matricule'
               ? 'Format accepté : CN00007 ou CI00007.'
               : name === 'matricule_groupe'
-                ? 'Format attendu : AXG0000.'
+                ? 'Format attendu : AXG000000.'
               : undefined}
         />
       )
@@ -906,10 +906,10 @@ function Collaborateurs({
           throw new Error(`Corrigez les ${invalidRows.length} ligne(s) en erreur dans le fichier Excel avant validation.`)
         }
         const invalidManual = assignments.some(
-          (item) => item.matricule_groupe && !/^AXG\d{4}$/.test(item.matricule_groupe),
+          (item) => item.matricule_groupe && !/^AXG\d{6}$/.test(item.matricule_groupe),
         )
         if (invalidManual) {
-          throw new Error('Le matricule groupe renseigné doit suivre le format AXG0000.')
+          throw new Error('Le matricule groupe renseigné doit suivre le format AXG000000.')
         }
         response = await fetch('/api/identification-collaborateur/rattachement/batch', {
           method: 'PUT',
@@ -1287,10 +1287,10 @@ function Collaborateurs({
                           }
                           setError('')
                         }}
-                        pattern="AXG[0-9]{4}"
+                        pattern="AXG[0-9]{6}"
                         maxLength={7}
-                        placeholder="AXG0000"
-                        title="Format attendu : AXG0000."
+                        placeholder="AXG000000"
+                        title="Format attendu : AXG000000."
                       />
                     </label>
                     <label className="collaborator-group-matricule">
