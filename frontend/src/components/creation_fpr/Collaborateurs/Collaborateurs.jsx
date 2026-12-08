@@ -472,7 +472,7 @@ function Collaborateurs({
         const group = normalizeMatricule(row.matriculeGroupe)
         const dateEmbauche = normalizeExcelDate(row.dateEmbauche)
         if (group && !/^AXG\d{6}$/.test(group)) {
-          return { errors: ['Matricule groupe invalide (format AXG00000000).'] }
+          return { errors: ['Matricule groupe invalide (format AXG000000).'] }
         }
         if (!dateEmbauche) {
           return { errors: ["Date d'embauche obligatoire."] }
@@ -702,7 +702,7 @@ function Collaborateurs({
       : kind === 'matricule'
         ? 'CN00007 ou CI00007'
         : name === 'matricule_groupe'
-          ? 'AXG00000000'
+          ? 'AXG000000'
           : undefined
     const profileFieldReadOnly = isSelfService
       && collaborators.length > 0
@@ -772,7 +772,7 @@ function Collaborateurs({
             : kind === 'matricule'
               ? 'Format accepté : CN00007 ou CI00007.'
               : name === 'matricule_groupe'
-                ? 'Format attendu : AXG00000000.'
+                ? 'Format attendu : AXG000000.'
               : undefined}
         />
       )
@@ -909,7 +909,7 @@ function Collaborateurs({
           (item) => item.matricule_groupe && !/^AXG\d{6}$/.test(item.matricule_groupe),
         )
         if (invalidManual) {
-          throw new Error('Le matricule groupe renseigné doit suivre le format AXG00000000.')
+          throw new Error('Le matricule groupe renseigné doit suivre le format AXG000000.')
         }
         response = await fetch('/api/identification-collaborateur/rattachement/batch', {
           method: 'PUT',
@@ -1289,8 +1289,8 @@ function Collaborateurs({
                         }}
                         pattern="AXG[0-9]{6}"
                         maxLength={7}
-                        placeholder="AXG00000000"
-                        title="Format attendu : AXG00000000."
+                        placeholder="AXG000000"
+                        title="Format attendu : AXG000000."
                       />
                     </label>
                     <label className="collaborator-group-matricule">
