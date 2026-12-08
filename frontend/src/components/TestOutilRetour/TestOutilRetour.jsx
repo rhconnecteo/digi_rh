@@ -10,6 +10,7 @@ function displayName(collaborator) {
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -89,7 +90,8 @@ function TestOutilRetour({requestedCollaboratorId,onRequestHandled}) {
         body: JSON.stringify(feedback),
       })
       window.dispatchEvent(new Event('fpr:tasks-changed'))
-      if (await loadData(false)) setNotice('Le résultat de la vérification a été enregistré.')
+      setNotice('Le résultat de la vérification a été enregistré.')
+      await loadData(false)
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'L’enregistrement a échoué.')
     } finally {
