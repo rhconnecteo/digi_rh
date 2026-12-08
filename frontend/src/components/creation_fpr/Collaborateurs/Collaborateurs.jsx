@@ -801,6 +801,7 @@ function Collaborateurs({
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (isSubmitting) return
     if (['hrbp', 'hro'].includes(activeSection) && !isRh) {
       setError('Les étapes HRBP et HRO sont réservées au compte RH.')
       return
@@ -1027,7 +1028,7 @@ function Collaborateurs({
       playSuccessSound()
       window.dispatchEvent(new Event('fpr:tasks-changed'))
       setSuccess(successMessage)
-      setReloadKey((key) => key + 1)
+      // The successful response already updates the local list; avoid a redundant full reload.
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Une erreur est survenue.')
     } finally {
