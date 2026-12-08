@@ -7,8 +7,9 @@ import UserAdministration from '../creation_fpr/UserAdministration'
 import './ProfileSettings.css'
 import './PasswordInput.css'
 
-function ProfileSettings({ user, onClose, onSaved, onLogout, initialAdministration=false }) {
+function ProfileSettings({ user, onClose, onSaved, onLogout, initialAdministration=false, onAdministrationChange }) {
   const [showAdministration,setShowAdministration]=useState(initialAdministration)
+  useEffect(()=>{onAdministrationChange?.(showAdministration)},[showAdministration,onAdministrationChange])
   const [displayName, setDisplayName] = useState(user.display_name || '')
   const [email, setEmail] = useState(user.email || '')
   const [photo, setPhoto] = useState(user.photo_utilisateur || null)
