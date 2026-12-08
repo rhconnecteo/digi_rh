@@ -80,6 +80,19 @@ FPR_COLUMNS = """
     cf.raison_recrutement
 """
 
+ELIGIBLE_FPR = """
+    cf.statut_fpr = 'Validée'
+    AND NULLIF(BTRIM(cf.signature_demandeur_base64), '') IS NOT NULL
+    AND NULLIF(BTRIM(cf.signature_finance_base64), '') IS NOT NULL
+    AND NULLIF(BTRIM(cf.signature_rh_base64), '') IS NOT NULL
+    AND (
+        (cf.validateur_final = 'dg' AND NULLIF(BTRIM(cf.signature_dg_base64), '') IS NOT NULL)
+        OR (cf.validateur_final = 'dirop' AND NULLIF(BTRIM(cf.signature_dirop_base64), '') IS NOT NULL)
+        OR (COALESCE(cf.validateur_final, '') NOT IN ('dg', 'dirop') AND
+            (NULLIF(BTRIM(cf.signature_dg_base64), '') IS NOT NULL OR NULLIF(BTRIM(cf.signature_dirop_base64), '') IS NOT NULL))
+    )
+"""
+
 RECRUITMENT_SELECT = f"""
     SELECT pr.id, pr.nom_fpr, {", ".join(f"pr.{column}" for column in RECRUITMENT_COLUMNS.split(", "))},
         pr.created_at, pr.updated_at, {FPR_COLUMNS}
@@ -102,11 +115,11 @@ def _get_database_url() -> str:
 def list_recruitment_processes(user: CurrentUser) -> list[ProcessusRecrutementResponse]:
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
-            query = RECRUITMENT_SELECT
+            query = RECRUITMENT_SELECT + f" WHERE ({ELIGIBLE_FPR})"
             parameters: tuple[object, ...] = ()
             pole_filter = authorized_pole_filter(user, "cf.pole")
             if pole_filter:
-                query += f" WHERE {pole_filter[0]}"
+                query += f" AND ({pole_filter[0]})"
                 parameters = tuple(pole_filter[1])
             rows = connection.execute(
                 query + " ORDER BY pr.updated_at DESC NULLS LAST, pr.nom_fpr ASC",
@@ -153,12 +166,12 @@ def save_recruitment_process(
                     (payload.nom_fpr,),
                 )
                 fpr_rows = connection.execute(
-                    """
+                    f"""
                     SELECT demandeur, date_demande, date_embauche, pole, fonction,
                            statut AS statut_fpr, niveau, nombre_a_recruter,
                            type_de_recrutement, raison_recrutement
-                    FROM creation_fpr
-                    WHERE nom_fpr = %s
+                    FROM creation_fpr AS cf
+                    WHERE nom_fpr = %s AND ({ELIGIBLE_FPR})
                     """,
                     (payload.nom_fpr,),
                 ).fetchall()
@@ -166,7 +179,7 @@ def save_recruitment_process(
                 if not fpr_rows:
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND,
-                        detail="Aucune FPR ne correspond à ce nom.",
+                        detail="Aucune FPR validée et entièrement signée ne correspond à ce nom.",
                     )
                 if not user_has_authorized_pole(user, fpr_rows[0]["pole"]):
                     raise HTTPException(
