@@ -4,11 +4,12 @@ from datetime import date, timedelta
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, HTTPException, status
+from fastapi import BackgroundTasks, APIRouter, HTTPException, status
 from psycopg.rows import dict_row
 
 from auth import CurrentUser
 from database import psycopg_connection_url
+from workflow_notifications import notify_workflow
 from outils_it.schemas import (
     CollaborateurOutilsITResponse,
     DossierOutilsSaveRequest,
@@ -324,6 +325,7 @@ def delete_catalog_tool(
 
 @router.put("/collaborateurs/{collaborateur_id}", status_code=status.HTTP_204_NO_CONTENT)
 def save_it_case(
+    background_tasks: BackgroundTasks,
     collaborateur_id: UUID,
     payload: DossierOutilsSaveRequest,
     user: CurrentUser,
@@ -348,7 +350,7 @@ def save_it_case(
             with connection.transaction():
                 collaborator = connection.execute(
                     """
-                    SELECT id, matricule_cnto, date_embauche
+                    SELECT id, matricule_cnto, date_embauche, nom_fpr
                     FROM identification_collaborateur
                     WHERE id = %s
                     FOR UPDATE
@@ -361,6 +363,7 @@ def save_it_case(
                         detail="Ce collaborateur est introuvable.",
                     )
 
+                previous = connection.execute('SELECT date_fin, ne_pas_creer_outils FROM dossiers_it WHERE collaborateur_id = %s', (collaborateur_id,)).fetchone()
                 dossier_id = connection.execute(
                     """
                     INSERT INTO dossiers_it (
@@ -456,3 +459,6 @@ def save_it_case(
         raise
     except psycopg.Error as error:
         raise _database_error(error, "l’enregistrement du dossier IT") from error
+
+    if tools and dossier_date_fin and (not previous or not previous['date_fin'] or previous['ne_pas_creer_outils']):
+        background_tasks.add_task(notify_workflow, _get_database_url(), 'tools', collaborator['matricule_cnto'], collaborator['nom_fpr'])
