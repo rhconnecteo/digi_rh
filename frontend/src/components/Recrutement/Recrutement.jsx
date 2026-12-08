@@ -1,3 +1,4 @@
+import { useSessionState } from '../../useSessionState'
 import { useEffect, useMemo, useState } from 'react'
 import DashboardRecrutement from './DashboardRecrutement/DashboardRecrutement'
 import { playSuccessSound } from '../../uiFeedback'
@@ -321,8 +322,8 @@ function RecruitmentForm({ fpr, process, onSaved, user }) {
 function Recrutement({ user }) {
   const [fprs, setFprs] = useState([])
   const [processes, setProcesses] = useState([])
-  const [activeView, setActiveView] = useState('dashboard')
-  const [selectedName, setSelectedName] = useState('')
+  const [activeView, setActiveView] = useSessionState('recruitment-tab','dashboard')
+  const [selectedName, setSelectedName] = useSessionState('recruitment-selection','')
   const [search, setSearch] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
