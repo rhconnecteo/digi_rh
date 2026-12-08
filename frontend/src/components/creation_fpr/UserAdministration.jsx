@@ -442,14 +442,14 @@ function UserAdministration({ onClose }) {
                         ? 'Mise à jour…'
                         : account.is_active ? 'Désactiver' : 'Réactiver'}
                     </button>
-                    <button
+                    {account.role !== 'admin' && (<button
                       type="button"
                       className="fpr-user-delete"
                       disabled={updatingUserId !== null || deletingUserId !== null}
                       onClick={() => {setDeleteError('');setDeleteTarget(account)}}
                     >
                       {deletingUserId === account.id ? 'Suppression…' : 'Supprimer'}
-                    </button>
+                    </button>)}
                     <div className="fpr-user-password-reset">
                       <label className="sr-only" htmlFor={`fpr-user-password-${account.id}`}>
                         Nouveau mot de passe pour {account.username}
