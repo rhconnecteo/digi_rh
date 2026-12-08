@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from psycopg.rows import dict_row
 
@@ -857,6 +857,7 @@ def create_user(payload: CreateUserRequest, user: CurrentUser) -> dict[str, obje
 
 @router.patch("/users/{user_id}")
 def update_user(
+    background_tasks: BackgroundTasks,
     user_id: int,
     payload: UpdateUserRequest,
     request: Request,
@@ -937,6 +938,10 @@ def update_user(
         )
     if updated["id"] == user["id"]:
         _set_session_cookie(response, request, updated["id"], updated["session_version"])
+    if payload.registration_status == "approved" and updated.get("email"):
+        from creation_fpr.notifications import send_application_notification
+        from workflow_notifications import safely_notify
+        background_tasks.add_task(safely_notify, send_application_notification, [updated["email"]], "Welcome+ — Votre compte est activé", "Bonjour " + updated["display_name"] + ",\nVotre demande de création de compte a été validée par l’administration. Vous pouvez désormais vous connecter à Welcome+ avec vos identifiants habituels.\nBienvenue !")
     return _public_user(updated)
 
 
