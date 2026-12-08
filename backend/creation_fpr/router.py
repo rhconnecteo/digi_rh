@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import BackgroundTasks, APIRouter, HTTPException, Query, status
 from fastapi.responses import Response
 from psycopg.rows import dict_row
 
@@ -28,6 +28,7 @@ from creation_fpr.schemas import (
 )
 from creation_fpr.service import calculate_hiring_date, generate_fpr_reference
 from database import psycopg_connection_url
+from workflow_notifications import notify_workflow, safely_notify
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/creation-fpr", tags=["Création FPR"])
@@ -588,6 +589,7 @@ def get_creation_fpr(fpr_id: UUID, current_user: CurrentUser) -> CreationFprResp
     status_code=status.HTTP_201_CREATED,
 )
 def create_creation_fpr(
+    background_tasks: BackgroundTasks,
     payload: CreationFprRequest,
     current_user: CurrentUser,
 ) -> CreationFprResponse:
@@ -699,7 +701,7 @@ def create_creation_fpr(
             detail="La FPR n'a pas été retournée après son enregistrement.",
         )
 
-    _notify_rh_preparation(database_url, created_fpr)
+    background_tasks.add_task(safely_notify, _notify_rh_preparation, database_url, created_fpr)
     return CreationFprResponse(**created_fpr)
 
 
@@ -708,6 +710,7 @@ def create_creation_fpr(
     response_model=CreationFprResponse,
 )
 def update_creation_fpr_rh_preparation(
+    background_tasks: BackgroundTasks,
     fpr_id: UUID,
     payload: PreparationRhUpdateRequest,
     current_user: CurrentUser,
@@ -792,12 +795,16 @@ def update_creation_fpr_rh_preparation(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La FPR demandée n'existe pas.",
         )
-    _notify_next_signature_stage(database_url, updated_fpr)
+    if updated_fpr.get('signatures_complete') and updated_fpr.get('statut_fpr') == 'Validée':
+        background_tasks.add_task(notify_workflow, psycopg_connection_url(database_url), 'recruitment', updated_fpr['nom_fpr'])
+    else:
+        background_tasks.add_task(safely_notify, _notify_next_signature_stage, database_url, updated_fpr)
     return CreationFprResponse(**updated_fpr)
 
 
 @router.put("/{fpr_id}/signatures/{signature_role}", response_model=CreationFprResponse)
 def update_creation_fpr_signature(
+    background_tasks: BackgroundTasks,
     fpr_id: UUID,
     signature_role: str,
     payload: SignatureUpdateRequest,
@@ -982,7 +989,10 @@ def update_creation_fpr_signature(
             detail="La FPR demandée n'existe pas.",
         )
 
-    _notify_next_signature_stage(database_url, updated_fpr)
+    if updated_fpr.get('signatures_complete') and updated_fpr.get('statut_fpr') == 'Validée':
+        background_tasks.add_task(notify_workflow, psycopg_connection_url(database_url), 'recruitment', updated_fpr['nom_fpr'])
+    else:
+        background_tasks.add_task(safely_notify, _notify_next_signature_stage, database_url, updated_fpr)
     return CreationFprResponse(**updated_fpr)
 
 
