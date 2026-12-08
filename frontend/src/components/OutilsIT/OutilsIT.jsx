@@ -10,11 +10,11 @@ const today = () => {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function toolDeadline(value) {
+function toolDeadline(value, days=15) {
   if (!value) return ''
   const d = new Date(value+'T00:00:00Z')
   if (Number.isNaN(d.getTime())) return ''
-  for(let n=0;n<15;) {d.setUTCDate(d.getUTCDate()+1);if(d.getUTCDay()!==0 && d.getUTCDay()!==6)n++}
+  for(let n=0;n<days;) {d.setUTCDate(d.getUTCDate()+1);if(d.getUTCDay()!==0 && d.getUTCDay()!==6)n++}
   return d.toISOString().slice(0,10)
 }
 function formatDate(value) {
@@ -148,7 +148,7 @@ function OutilsIT() {
       const late = Boolean(deadline && deadline < today())
       const completed = item.dossier?.ne_pas_creer_outils || (rows.length > 0 && rows.every(t => t.statut === 'Terminé'))
       people[completed ? 0 : late ? 2 : rows.length ? 1 : 3]++
-      for (const t of rows) tools[t.statut === 'Terminé' ? 0 : late ? 2 : t.date_debut ? 1 : 3]++
+      for (const t of rows) {const limit=toolDeadline(t.date_debut,5);const overdue=limit && (t.date_fin || today())>limit;tools[overdue ? 2 : t.statut === 'Terminé' ? 0 : t.date_debut ? 1 : 3]++}
       const month = item.date_embauche?.slice(0,7) || 'Sans date'
       const m = months[month] ||= {people:0,tools:0}
       m.people++; m.tools += rows.length
@@ -711,7 +711,7 @@ function OutilsIT() {
                     <span>{displayName(item)} · {item.matricule || 'Sans matricule'}</span>
                     <span>Ticket : {tool.ticket || '—'}</span>
                     <span>{tool.statut}</span>
-                    <span>{formatDate(tool.date_debut)} → {formatDate(tool.date_fin)}</span>
+                    <span>{formatDate(tool.date_debut)} → {formatDate(tool.date_fin)} · Échéance : {formatDate(toolDeadline(tool.date_debut,5))} · {tool.date_debut ? ((tool.date_fin || today()) > toolDeadline(tool.date_debut,5) ? 'Non respecté' : tool.date_fin ? 'Respecté' : 'En cours') : 'Non démarré'}</span>
                   </div>
                 )))}
               </div>
