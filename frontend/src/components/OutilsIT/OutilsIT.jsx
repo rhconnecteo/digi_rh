@@ -49,6 +49,7 @@ function makeDossierForm(collaborator) {
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -221,7 +222,9 @@ function OutilsIT() {
         const result = await readJsonResponse(response)
         throw new Error(getApiErrorMessage(result.detail, 'L’enregistrement du dossier a échoué.'))
       }
-      if (await loadData()) setNotice('Le dossier IT a été enregistré.')
+      setNotice('Le dossier IT a été enregistré.')
+      window.dispatchEvent(new Event('fpr:tasks-changed'))
+      await loadData()
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'L’enregistrement a échoué.')
     } finally {

@@ -353,6 +353,7 @@ function Collaborateurs({
               ? `/api/identification-collaborateur/liees?nom_fpr=${encodeURIComponent(embeddedFprName)}`
               : '/api/identification-collaborateur/liees'
         const response = await fetch(endpoint, {
+          cache: 'no-store',
           signal: controller.signal,
         })
         const result = await readJsonResponse(response)
@@ -995,8 +996,7 @@ function Collaborateurs({
       } else {
         updatedCollaborators = Array.isArray(result) ? result : [result]
         const updatedById = new Map(updatedCollaborators.map((item) => [item.id, item]))
-        const refreshedCollaborators = collaborators.map((item) => updatedById.get(item.id) || item)
-        setCollaborators(refreshedCollaborators)
+        setCollaborators((current) => current.map((item) => updatedById.get(item.id) || item))
         if (activeSection === 'hrbp') {
           setHrbpSelectedIds([])
           setHrbpImportRows([])
@@ -1024,6 +1024,7 @@ function Collaborateurs({
       playSuccessSound()
       window.dispatchEvent(new Event('fpr:tasks-changed'))
       setSuccess(successMessage)
+      setReloadKey((key) => key + 1)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Une erreur est survenue.')
     } finally {
