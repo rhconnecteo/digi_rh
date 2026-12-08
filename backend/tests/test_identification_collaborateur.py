@@ -247,12 +247,12 @@ class IdentificationCollaborateurTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             RattachementCollaborateurBatchItem(
                 matricule="CN00007",
-                matricule_groupe="AXG0001",
+                matricule_groupe="AXG000001",
             )
 
         assignment = RattachementCollaborateurBatchItem(
             matricule="CN00007",
-            matricule_groupe="AXG0001",
+            matricule_groupe="AXG000001",
             date_embauche="2026-01-15",
         )
         self.assertEqual(assignment.date_embauche.isoformat(), "2026-01-15")
