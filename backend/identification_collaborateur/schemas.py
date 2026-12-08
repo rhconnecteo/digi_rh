@@ -38,7 +38,7 @@ class IdentificationCollaborateurRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     nom_fpr: str | None = None
-    matricule_groupe: str | None = Field(default=None, pattern=r"^AXG\d{4}$")
+    matricule_groupe: str | None = Field(default=None, pattern=r"^AXG\d{6}$")
     matricule_cnto: str = Field(pattern=r"^(CN|CI)\d{5}$")
     date_embauche: date | None = None
     statut: str = Field(pattern=r"^(CDI|CDD|STAGIAIRE|INT MDJ|CONSULTANT)$")
@@ -191,7 +191,7 @@ class RattachementCollaborateurRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     nom_fpr: str = Field(min_length=1)
-    matricule_groupe: str = Field(pattern=r"^AXG\d{4}$")
+    matricule_groupe: str = Field(pattern=r"^AXG\d{6}$")
     date_embauche: date
 
 
@@ -199,7 +199,7 @@ class RattachementCollaborateurBatchItem(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     matricule: str = Field(min_length=1)
-    matricule_groupe: str | None = Field(default=None, pattern=r"^AXG\d{4}$")
+    matricule_groupe: str | None = Field(default=None, pattern=r"^AXG\d{6}$")
     date_embauche: date
 
     @field_validator("date_embauche", mode="before")
