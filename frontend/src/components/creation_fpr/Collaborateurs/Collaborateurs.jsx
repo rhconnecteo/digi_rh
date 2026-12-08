@@ -1288,7 +1288,7 @@ function Collaborateurs({
                           setError('')
                         }}
                         pattern="AXG[0-9]{6}"
-                        maxLength={7}
+                        maxLength={9}
                         placeholder="AXG000000"
                         title="Format attendu : AXG000000."
                       />
