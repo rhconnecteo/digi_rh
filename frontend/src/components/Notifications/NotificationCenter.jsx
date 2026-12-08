@@ -119,8 +119,9 @@ function NotificationCenter({ user, onOpenPendingTask }) {
     () => [...registrations,...anomalies,...getPendingTasks(fprs, user, collaborators)],
     [fprs, user, collaborators, anomalies, registrations],
   )
-  const [dismissedDance,setDismissedDance]=useState('')
-  const danceKey=JSON.stringify(pendingTasks.map(t=>t.id).sort())
+  const [danceVisible,setDanceVisible]=useState(false)
+  const danceIds=useRef(new Set())
+  useEffect(()=>{const next=new Set(pendingTasks.map(t=>t.id));if([...next].some(id=>!danceIds.current.has(id)))setDanceVisible(true);if(!next.size)setDanceVisible(false);danceIds.current=next},[pendingTasks])
   const previousTaskIds = useRef(null)
 
   useEffect(() => {
@@ -202,7 +203,7 @@ function NotificationCenter({ user, onOpenPendingTask }) {
 
   return (
     <div className="notification-center">
-      {pendingTasks.length > 0 && !isOpen && dismissedDance!==danceKey && <div className="notification-dancer-wrap"><button type="button" className="notification-dancer-close" aria-label="Masquer le danseur" onClick={()=>setDismissedDance(danceKey)}>×</button><svg className="notification-dancer" viewBox="0 0 100 120" aria-hidden="true"><ellipse cx="50" cy="113" rx="30" ry="4" fill="#1f2a44" opacity=".12"/><g className="notification-dancer-body"><g className="notification-dancer-legs" fill="none" stroke="#1f2a44" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round"><path d="M43 76 L28 92 L40 105"/><path d="M57 76 L72 92 L60 105"/></g><path d="M35 45 Q50 39 65 45 L64 78 Q50 84 36 78Z" fill="#527fa8"/><path d="M45 44 L50 64 L55 44" fill="#fff"/><path d="M46 47 L54 47 L50 53Z" fill="#1f2a44"/><g className="notification-dancer-arms" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M36 49 L25 62 L57 59 M64 49 L75 62 L43 59" stroke="#527fa8" strokeWidth="9"/><path d="M55 59 L63 59 M45 59 L37 59" stroke="#e9b58f" strokeWidth="8"/></g><circle cx="50" cy="27" r="17" fill="#e9b58f"/><path d="M33 24 Q30 6 49 8 Q68 8 67 23 L58 16 L42 17Z" fill="#1f2a44"/><path d="M35 24 H48 V30 H35Z M52 24 H65 V30 H52Z M48 26 H52" fill="#1f2a44" stroke="#1f2a44" strokeWidth="2"/><path d="M46 35 Q50 39 55 35" fill="none" stroke="#875344" strokeWidth="2" strokeLinecap="round"/></g></svg></div>}
+      {pendingTasks.length > 0 && !isOpen && danceVisible && <div className="notification-dancer-wrap"><button type="button" className="notification-dancer-close" aria-label="Masquer le danseur" onClick={()=>setDanceVisible(false)}>×</button><svg className="notification-dancer" viewBox="0 0 100 120" aria-hidden="true"><ellipse cx="50" cy="113" rx="30" ry="4" fill="#1f2a44" opacity=".12"/><g className="notification-dancer-body"><g className="notification-dancer-legs" fill="none" stroke="#1f2a44" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round"><path d="M43 76 L28 92 L40 105"/><path d="M57 76 L72 92 L60 105"/></g><path d="M35 45 Q50 39 65 45 L64 78 Q50 84 36 78Z" fill="#527fa8"/><path d="M45 44 L50 64 L55 44" fill="#fff"/><path d="M46 47 L54 47 L50 53Z" fill="#1f2a44"/><g className="notification-dancer-arms" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M36 49 L25 62 L57 59 M64 49 L75 62 L43 59" stroke="#527fa8" strokeWidth="9"/><path d="M55 59 L63 59 M45 59 L37 59" stroke="#e9b58f" strokeWidth="8"/></g><circle cx="50" cy="27" r="17" fill="#e9b58f"/><path d="M33 24 Q30 6 49 8 Q68 8 67 23 L58 16 L42 17Z" fill="#1f2a44"/><path d="M35 24 H48 V30 H35Z M52 24 H65 V30 H52Z M48 26 H52" fill="#1f2a44" stroke="#1f2a44" strokeWidth="2"/><path d="M46 35 Q50 39 55 35" fill="none" stroke="#875344" strokeWidth="2" strokeLinecap="round"/></g></svg></div>}
       <button
         type="button"
         className={`notification-center-toggle${pendingTasks.length > 0 ? ' has-pending' : ''}`}
