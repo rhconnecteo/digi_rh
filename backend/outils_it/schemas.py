@@ -115,6 +115,8 @@ class OutilRetourResponse(BaseModel):
     id: UUID
     nom: str
     ticket: str | None = None
+    date_debut: date | None = None
+    date_fin: date | None = None
     statut_creation: Literal["En cours", "Terminé"]
     retour: RetourCommentaireResponse | None = None
 
