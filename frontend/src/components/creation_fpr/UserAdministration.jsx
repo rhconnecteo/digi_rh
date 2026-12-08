@@ -13,7 +13,7 @@ const roleOptions = [
   ['finance', 'Finance'],
   ['collaborateur', 'Collaborateur'],
   ['it', 'IT'],
-  ['manager', 'Supérieur hiérarchique'],
+  ['manager', 'Manager (Supérieur hiérarchique)'],
 ]
 
 function roleRequiresPoles(role) {
