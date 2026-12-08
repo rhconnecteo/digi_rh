@@ -201,3 +201,14 @@
 @media(prefers-reduced-motion:reduce){.notification-dancer-body,.notification-dancer-arms,.notification-dancer-legs{animation:none}}
 
 .notification-dancer-wrap{position:absolute;bottom:54px;right:0;width:100px;height:132px}.notification-dancer-wrap .notification-dancer{bottom:0;right:0;width:100px;height:120px}.notification-dancer-close{position:absolute;right:0;top:0;z-index:2;width:24px;height:24px;border:0;border-radius:50%;background:var(--ink,#1f2a44);color:white;cursor:pointer;font-size:18px;line-height:1}
+
+/* Alternating horse-riding steps and crossed-arm rhythm. */
+.notification-dancer-body{animation:welcome-dance-step 1.2s ease-in-out infinite}
+.notification-dancer-legs path:first-child{transform-origin:43px 76px;animation:welcome-dance-knee 1.2s ease-in-out infinite}
+.notification-dancer-legs path:last-child{transform-origin:57px 76px;animation:welcome-dance-knee 1.2s ease-in-out -.6s infinite}
+.notification-dancer-legs{animation:none}
+.notification-dancer-arms{animation:welcome-dance-reins .3s ease-in-out infinite alternate}
+@keyframes welcome-dance-step{0%,100%{transform:translate(-7px,0) rotate(-5deg)}25%{transform:translate(-3px,-9px) rotate(-2deg)}50%{transform:translate(7px,0) rotate(5deg)}75%{transform:translate(3px,-9px) rotate(2deg)}}
+@keyframes welcome-dance-knee{0%,100%{transform:rotate(-8deg)}25%{transform:rotate(28deg) scaleY(.75)}50%,75%{transform:rotate(0)}}
+@keyframes welcome-dance-reins{from{transform:translateY(-3px) rotate(-8deg)}to{transform:translateY(4px) rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.notification-dancer-body,.notification-dancer-arms,.notification-dancer-legs path{animation:none}}
