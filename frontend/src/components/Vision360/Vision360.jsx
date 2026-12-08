@@ -1,9 +1,10 @@
+import { useSessionState } from '../../useSessionState'
 import {useEffect,useState} from 'react'
 import './Vision360.css'
 const name=c=>[c.prenom,c.nom].filter(Boolean).join(' ')
 const date=v=>v?new Date(v.length===10?v+'T00:00:00':v).toLocaleDateString('fr-FR'):'Non renseigné'
 export default function Vision360(){
- const [rows,setRows]=useState([]),[query,setQuery]=useState(''),[id,setId]=useState(''),[tab,setTab]=useState('Vue d’ensemble'),[error,setError]=useState(''),[loading,setLoading]=useState(true)
+ const [rows,setRows]=useState([]),[query,setQuery]=useState(''),[id,setId]=useState(''),[tab,setTab]=useSessionState('vision-tab','Vue d’ensemble'),[error,setError]=useState(''),[loading,setLoading]=useState(true)
  async function load(){setLoading(true);setError('');try{const r=await fetch('/api/test-outils');if(!r.ok)throw new Error('Impossible de charger les dossiers autorisés.');setRows(await r.json())}catch(e){setError(e.message)}finally{setLoading(false)}}
  useEffect(()=>{void load()},[])
  const c=rows.find(r=>r.id===id)
