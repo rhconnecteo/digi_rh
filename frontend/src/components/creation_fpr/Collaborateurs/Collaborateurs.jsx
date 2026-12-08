@@ -305,7 +305,20 @@ function Collaborateurs({
   const [success, setSuccess] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
+  const [closedHiringNames, setClosedHiringNames] = useState([])
+  useEffect(() => {
+    if (user?.role !== 'rh') return
+    const controller = new AbortController()
+    fetch('/api/recrutement', {signal:controller.signal, cache:'no-store'})
+      .then(async response => {
+        if (!response.ok) throw new Error('Impossible de charger les recrutements clôturés.')
+        const rows = await response.json()
+        setClosedHiringNames(rows.filter(p => !p.annuler && p.phasing?.trim().toLowerCase() === 'embauche' && p.date_cloture).map(p => normalizeFprName(p.nom_fpr)))
+      }).catch(error => {if(error.name !== 'AbortError') {setClosedHiringNames([]);setError(error.message)}})
+    return () => controller.abort()
+  }, [user?.role, reloadKey])
   const fprs = suppliedFprs ?? loadedFprs
+  const eligibleFprs = fprs.filter(fpr => closedHiringNames.includes(normalizeFprName(fpr.nom_fpr)))
   const selectedFprId = suppliedSelectedFprId ?? loadedSelectedFprId
   const isStandalone = suppliedFprs === undefined
   const isSelfService = user?.role === 'collaborateur'
@@ -410,13 +423,13 @@ function Collaborateurs({
   )
   const hrbpEligibleCollaborators = useMemo(
     () => collaborators.filter((item) =>
-      !hasValue(item.nom_fpr) || !hasValue(item.date_embauche),
+      (!hasValue(item.nom_fpr) || closedHiringNames.includes(normalizeFprName(item.nom_fpr))) && (!hasValue(item.nom_fpr) || !hasValue(item.date_embauche)),
     ),
-    [collaborators],
+    [collaborators, closedHiringNames],
   )
   const hroEligibleCollaborators = useMemo(
-    () => collaborators.filter((item) => !isHroAccountComplete(item, fprs)),
-    [collaborators, fprs],
+    () => collaborators.filter((item) => closedHiringNames.includes(normalizeFprName(item.nom_fpr)) && hasValue(item.date_embauche) && !isHroAccountComplete(item, fprs)),
+    [collaborators, fprs, closedHiringNames],
   )
   const selectedHroCollaborators = useMemo(
     () => hroEligibleCollaborators.filter((item) => hroSelectedIds.includes(item.id)),
@@ -881,7 +894,7 @@ function Collaborateurs({
           throw new Error("La date d'embauche est obligatoire pour chaque collaborateur sélectionné.")
         }
         const needsFpr = selectedForHrbp.some((item) => !hasValue(item.nom_fpr))
-        const nomFpr = fprs.find((fpr) => fpr.id === hrbpFprId)?.nom_fpr || null
+        const nomFpr = eligibleFprs.find((fpr) => fpr.id === hrbpFprId)?.nom_fpr || null
         if (needsFpr && !nomFpr) {
           throw new Error('Sélectionnez une FPR pour les collaborateurs qui n’en ont pas encore.')
         }
@@ -1224,7 +1237,7 @@ function Collaborateurs({
                 disabled={isLoadingFprs}
               >
                 <option value="">Aucune sélection nécessaire pour les FPR déjà attribuées</option>
-                {fprs.map((fpr) => <option key={fpr.id} value={fpr.id}>{fpr.nom_fpr}</option>)}
+                {eligibleFprs.map((fpr) => <option key={fpr.id} value={fpr.id}>{fpr.nom_fpr}</option>)}
               </select>
             </label>
           </div>
