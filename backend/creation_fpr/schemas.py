@@ -35,11 +35,10 @@ class CreationFprRequest(BaseModel):
     @field_validator("type_de_recrutement")
     @classmethod
     def validate_type_de_recrutement(cls, value: str | None) -> str | None:
-        allowed_types = {"Nouveau poste", "Rajout", "Remplacement"}
+        allowed_types = {"Nouveau poste", "Rajout", "Remplacement", "Nomination au poste", "CDD-sation", "CDI-sation"}
         if value is not None and value not in allowed_types:
             raise ValueError(
-                "Le type de recrutement doit être « Nouveau poste », « Rajout » "
-                "ou « Remplacement »."
+                "Motif de FPR non reconnu."
             )
         return value
 
