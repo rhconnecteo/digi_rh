@@ -101,6 +101,7 @@ def periodes(user=Depends(rh_only)):
               ic.statut, cf.type_de_recrutement AS motif,
               CASE WHEN cf.type_de_recrutement='Nomination au poste' THEN 'PP' ELSE 'PE' END AS type_periode,
               COALESCE(p.date_debut,ic.date_embauche) AS date_debut,
+              EXISTS (SELECT 1 FROM public.historique_pe_pp h WHERE h.suivi_id=p.id AND h.decision='Renouvellement') OR COALESCE(p.date_fin>p.echeance_initiale,false) AS deja_renouvele,
               p.date_fin, p.echeance_initiale, p.duree_initiale, p.duree_renouvellement, p.renouvelable,
               CASE WHEN p.date_fin > p.echeance_initiale THEN p.date_fin END AS nouvelle_echeance,
               COALESCE(p.decision,'À renseigner') AS decision, p.commentaire
@@ -113,7 +114,7 @@ def periodes(user=Depends(rh_only)):
         """).fetchall()
 
 class Decision(BaseModel):
-    decision: Literal["Renouvellement","En cours","Fin PE","Fin PP","Abandon de poste"]
+    decision: Literal["Renouvellement","En cours","Fin PE","Fin PP","Validée","Abandon de poste"]
     duree: Literal["45j","2m","3m","6m","1a"] | None = None
     commentaire: str = ""
     renouvelable: bool | None = None
@@ -128,6 +129,8 @@ def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
             raise HTTPException(409,"Période déjà clôturée.")
         fin = row["date_fin"]
         if payload.decision == "Renouvellement":
+            if (row["echeance_initiale"] and row["date_fin"] > row["echeance_initiale"]) or db.execute("SELECT 1 FROM public.historique_pe_pp WHERE suivi_id=%s AND decision=%s",(identifiant,"Renouvellement")).fetchone():
+                raise HTTPException(409,"Un seul renouvellement est autorisé.")
             if payload.renouvelable is not True:
                 raise HTTPException(422,"Indiquer que la période est renouvelable.")
             if not payload.duree:
@@ -184,7 +187,7 @@ class FormationCreate(BaseModel):
     date_fin: date
 
 class FormationDecision(BaseModel):
-    decision: Literal["Validée","Non validée","Abandon de formation","Abandon de poste"]
+    decision: Literal["En cours","Formation non nécessaire","Fin de formation","Formation terminée","Validée","Non validée","Abandon de formation","Abandon de poste"]
     commentaire: str = Field(min_length=1)
     date_debut: date | None = None
     date_fin: date | None = None
@@ -213,7 +216,7 @@ def formations(user=Depends(formation_access)):
         FROM public.suivi_formation sf LEFT JOIN identification_collaborateur ic
         ON ic.matricule_cnto=sf.matricule AND ic.nom_fpr=sf.fpr"""
         if user["role"]=="formateur":
-            return db.execute(query+" WHERE sf.formateur_id=%s ORDER BY sf.date_fin,sf.id",(user["id"],)).fetchall()
+            return db.execute(query+" WHERE sf.formateur_id=%s AND sf.resultat_formateur IS DISTINCT FROM 'Formation non nécessaire' ORDER BY sf.date_fin,sf.id",(user["id"],)).fetchall()
         return db.execute(query+" ORDER BY sf.date_fin,sf.id").fetchall()
 
 @router.post("/formations",status_code=201)
@@ -243,11 +246,18 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
         if row["decision_rh"] or row["decision"]!="En cours":
             raise HTTPException(409,"Formation déjà clôturée.")
         if user["role"]=="formateur":
+            if row["resultat_formateur"]=="Formation non nécessaire":
+                raise HTTPException(409,"Formation non nécessaire.")
+            if payload.decision=="Formation non nécessaire":
+                return db.execute("""UPDATE public.suivi_formation SET resultat_formateur=%s,commentaire_formateur=%s,decision=%s
+                WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,identifiant)).fetchone()
             debut=payload.date_debut or row["date_debut"]
             fin=payload.date_fin or row["date_fin"]
             if fin<debut:
                 raise HTTPException(422,"Dates incohérentes.")
             return db.execute("""UPDATE public.suivi_formation SET resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
             WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,debut,fin,identifiant)).fetchone()
+        if payload.decision in ("En cours","Formation non nécessaire"):
+            raise HTTPException(422,"Décision finale requise.")
         return db.execute("""UPDATE public.suivi_formation SET decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
         WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,payload.commentaire,identifiant)).fetchone()
