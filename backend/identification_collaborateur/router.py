@@ -655,20 +655,12 @@ def update_comptes_batch(
                         user,
                     )
                     _ensure_hiring_closed(connection, collaborator['nom_fpr'])
-                    if (
-                        _hro_login_required(connection, collaborator["nom_fpr"])
-                        and not str(item.login or collaborator["login"] or "").strip()
-                    ):
-                        raise HTTPException(
-                            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                            detail="Le login est obligatoire pour les pôles YAS, OPEN FIELD et MVOLA.",
-                        )
                     updated = connection.execute(
                         f"""
                         UPDATE identification_collaborateur
                         SET login = COALESCE(%s, login),
                             mail_yas = COALESCE(%s, mail_yas),
-                            mail_cnto = %s,
+                            mail_cnto = COALESCE(%s, mail_cnto),
                             updated_at = NOW()
                         WHERE id = %s
                         RETURNING {SELECT_COLUMNS}
@@ -852,20 +844,12 @@ def update_compte(
                     )
                 _ensure_collaborator_access(connection, user, collaborator)
                 _ensure_hiring_closed(connection, collaborator['nom_fpr'])
-                if (
-                    _hro_login_required(connection, collaborator["nom_fpr"])
-                    and not str(payload.login or collaborator["login"] or "").strip()
-                ):
-                    raise HTTPException(
-                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                        detail="Le login est obligatoire pour les pôles YAS, OPEN FIELD et MVOLA.",
-                    )
                 updated = connection.execute(
                     f"""
                     UPDATE identification_collaborateur
                     SET login = COALESCE(%s, login),
                         mail_yas = COALESCE(%s, mail_yas),
-                        mail_cnto = %s,
+                        mail_cnto = COALESCE(%s, mail_cnto),
                         updated_at = NOW()
                     WHERE id = %s
                     RETURNING {SELECT_COLUMNS}
