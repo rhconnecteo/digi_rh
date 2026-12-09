@@ -593,27 +593,17 @@ def create_creation_fpr(
     payload: CreationFprRequest,
     current_user: CurrentUser,
 ) -> CreationFprResponse:
-    if current_user["role"] != "demandeur":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Seul le rôle Demandeur peut créer une FPR.",
-        )
-    requester_poles = current_user.get("poles")
-    if not isinstance(requester_poles, list) or not requester_poles:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Aucun pôle n'est attribué à votre compte. Contactez l'administration.",
-        )
-    allowed_poles = {
-        pole.strip().lower()
-        for pole in requester_poles
-        if isinstance(pole, str) and pole.strip()
-    }
-    if not payload.pole or payload.pole.strip().lower() not in allowed_poles:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Vous ne pouvez créer une FPR que dans un pôle attribué à votre compte.",
-        )
+    internal = payload.type_de_recrutement in {"Nomination au poste", "CDD-sation", "CDI-sation"}
+    if internal:
+        if current_user["role"] not in ("rh", "admin"):
+            raise HTTPException(403, "Les mouvements internes sont réservés aux RH et administrateurs.")
+    else:
+        if current_user["role"] != "demandeur":
+            raise HTTPException(403, "Seul le demandeur peut créer une FPR de recrutement.")
+        requester_poles = current_user.get("poles")
+        allowed_poles = {pole.strip().lower() for pole in (requester_poles or []) if isinstance(pole, str) and pole.strip()}
+        if not payload.pole or payload.pole.strip().lower() not in allowed_poles:
+            raise HTTPException(403, "Vous ne pouvez créer une FPR que dans un pôle attribué à votre compte.")
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise HTTPException(
