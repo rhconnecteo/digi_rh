@@ -10,6 +10,9 @@ const formTabs = [
   { id: 'formulaire-nouveau-poste', label: 'Nouveau poste', motif: 'Nouveau poste' },
   { id: 'formulaire-rajout', label: 'Rajout', motif: 'Rajout' },
   { id: 'formulaire-remplacement', label: 'Remplacement', motif: 'Remplacement' },
+  { id: 'formulaire-nomination', label: 'Nomination au poste', motif: 'Nomination au poste' },
+  { id: 'formulaire-cdd', label: 'CDD-sation', motif: 'CDD-sation' },
+  { id: 'formulaire-cdi', label: 'CDI-sation', motif: 'CDI-sation' },
 ]
 
 const consultTabs = [
