@@ -237,14 +237,14 @@ class CompteCollaborateurRequest(BaseModel):
 
     login: str | None = None
     mail_yas: str | None = None
-    mail_cnto: str = Field(min_length=1)
+    mail_cnto: str | None = None
 
     @field_validator("login", mode="before")
     @classmethod
     def empty_login_is_null(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
-    @field_validator("mail_yas", mode="before")
+    @field_validator("mail_yas", "mail_cnto", mode="before")
     @classmethod
     def empty_yas_email_is_null(cls, value: object) -> object:
         return None if value == "" else value
@@ -265,7 +265,7 @@ class CompteCollaborateurBatchItem(BaseModel):
     matricule: str = Field(min_length=1)
     login: str | None = None
     mail_yas: str | None = None
-    mail_cnto: str = Field(min_length=1)
+    mail_cnto: str | None = None
 
     @field_validator("login", mode="before")
     @classmethod
@@ -277,7 +277,7 @@ class CompteCollaborateurBatchItem(BaseModel):
     def normalize_matricule(cls, value: str) -> str:
         return value.upper()
 
-    @field_validator("mail_yas", mode="before")
+    @field_validator("mail_yas", "mail_cnto", mode="before")
     @classmethod
     def empty_yas_email_is_null(cls, value: object) -> object:
         return None if value == "" else value
