@@ -2,7 +2,7 @@ import { useSessionState } from '../../../useSessionState'
 import { useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage, readJsonResponse } from '../../../api'
 import { playSuccessSound } from '../../../uiFeedback'
-import { isHroAccountComplete, isHroLoginRequired } from './hroRequirements'
+import { isHroAccountComplete } from './hroRequirements'
 import './Collaborateurs.css'
 
 const malagasyEthnicGroups = [
@@ -428,7 +428,7 @@ function Collaborateurs({
     [collaborators, closedHiringNames],
   )
   const hroEligibleCollaborators = useMemo(
-    () => collaborators.filter((item) => closedHiringNames.includes(normalizeFprName(item.nom_fpr)) && hasValue(item.date_embauche) && !isHroAccountComplete(item, fprs)),
+    () => collaborators.filter((item) => closedHiringNames.includes(normalizeFprName(item.nom_fpr)) && hasValue(item.date_embauche) && (!isHroAccountComplete(item, fprs) || !hasValue(item.login))),
     [collaborators, fprs, closedHiringNames],
   )
   const selectedHroCollaborators = useMemo(
@@ -530,22 +530,15 @@ function Collaborateurs({
         login: ['login'],
         mailYas: ['mail yas', 'mail_yas'],
         mailCnto: ['mail cnto', 'mail connecteo', 'mail_cnto'],
-      }, ['login', 'mailYas'])
+      }, ['login', 'mailYas', 'mailCnto'])
       const matchedRows = matchExcelRows(rows, (row) => {
         const errors = []
         if (hasValue(row.mailYas) && !isValidEmail(row.mailYas)) errors.push('Mail YAS invalide.')
-        if (!hasValue(row.mailCnto) || !isValidEmail(row.mailCnto)) errors.push('Mail CNTO absent ou invalide.')
+        if (hasValue(row.mailCnto) && !isValidEmail(row.mailCnto)) errors.push('Mail CNTO invalide.')
+        if (![row.login,row.mailCnto,row.mailYas].some(hasValue)) errors.push('Renseignez au moins une information.')
         return { errors }
       }).map((row) => {
         const errors = [...row.errors]
-        if (
-          row.collaborator
-          && isHroLoginRequired(row.collaborator, fprs)
-          && !hasValue(row.login)
-          && !hasValue(row.collaborator.login)
-        ) {
-          errors.push('Login obligatoire pour les pôles YAS, OPEN FIELD et MVOLA.')
-        }
         if (
           row.collaborator
           && !hroEligibleCollaborators.some((item) => item.id === row.collaborator.id)
@@ -611,9 +604,9 @@ function Collaborateurs({
       ? hroImportRows.length > 0 && hroImportRows.every((row) => !row.errors.length)
       : Boolean(selectedHroCollaborators.length && selectedHroCollaborators.every((item) => {
           const account = hroAccountValues[item.id] || {}
-          return hasValue(account.mailCnto)
-            && isValidEmail(account.mailCnto)
-            && (!isHroLoginRequired(item, fprs) || hasValue(account.login))
+          return [account.login,account.mailCnto,account.mailYas].some(hasValue)
+            && (!hasValue(account.mailCnto) || isValidEmail(account.mailCnto))
+            && (!hasValue(account.mailYas) || isValidEmail(account.mailYas))
         })))
 
     return {
@@ -964,16 +957,10 @@ function Collaborateurs({
           }))
           if (accounts.some((item) =>
             (hasValue(item.mail_yas) && !isValidEmail(item.mail_yas))
-            || !hasValue(item.mail_cnto)
-            || !isValidEmail(item.mail_cnto),
+            || (hasValue(item.mail_cnto) && !isValidEmail(item.mail_cnto))
+            || ![item.login,item.mail_cnto,item.mail_yas].some(hasValue),
           )) {
-            throw new Error('Un mail Connecteo valide est obligatoire. Le mail YAS reste facultatif et doit être valide s’il est renseigné.')
-          }
-          if (selectedHroCollaborators.some((item) =>
-            isHroLoginRequired(item, fprs)
-            && !hasValue(hroAccountValues[item.id]?.login),
-          )) {
-            throw new Error('Le login est obligatoire pour les pôles YAS, OPEN FIELD et MVOLA.')
+            throw new Error('Renseignez au moins une information et vérifiez le format des adresses e-mail.')
           }
           response = await fetch('/api/identification-collaborateur/compte/batch', {
             method: 'PUT',
@@ -1372,7 +1359,7 @@ function Collaborateurs({
           hidden={activeSection !== 'hro'}
         >
           <div className="collaborator-step-help">
-            Le mail Connecteo est obligatoire. Le login est obligatoire pour les pôles YAS, OPEN FIELD et MVOLA ; il reste facultatif pour les autres pôles. Le mail YAS est facultatif.
+            Le mail CONNECTEO et le login peuvent être enregistrés séparément. Vous pouvez compléter les informations ultérieurement.
           </div>
           <div className="collaborator-bulk-toolbar">
             <div className="collaborator-mode-switch" role="group" aria-label="Mode de saisie HRO">
@@ -1427,13 +1414,11 @@ function Collaborateurs({
                       </label>
                       <label className="collaborator-field">
                         <span>
-                          Login {isHroLoginRequired(item, fprs)
-                            ? <b>*</b>
-                            : <small>(facultatif)</small>}
+                          Login <small>(facultatif)</small>
                         </span>
                         <input
                           value={account.login}
-                          aria-required={isHroLoginRequired(item, fprs)}
+                          
                           onChange={(event) => {
                             setHroAccountValues((current) => ({
                               ...current,
@@ -1466,7 +1451,7 @@ function Collaborateurs({
                         />
                       </label>
                       <label className="collaborator-field">
-                        <span>Mail Connecteo <b>*</b></span>
+                        <span>Mail Connecteo <small>(facultatif)</small></span>
                         <input
                           type="email"
                           value={account.mailCnto}
@@ -1493,7 +1478,7 @@ function Collaborateurs({
           ) : (
             <div className="collaborator-import-preview">
               <p>
-                Colonnes requises : <strong>matricule</strong> et <strong>mail cnto</strong>. Le <strong>login</strong> est obligatoire pour YAS, OPEN FIELD et MVOLA, facultatif ailleurs. Le <strong>mail yas</strong> est facultatif.
+                Colonne requise : <strong>matricule</strong>. Les colonnes <strong>mail cnto</strong>, <strong>login</strong> et <strong>mail yas</strong> peuvent être complétées séparément.
                 {' '}Le modèle CSV peut être ouvert dans Excel, puis enregistré au format .xlsx.
                 {hroImportRows.length > 0 && <> {hroImportRows.filter((row) => !row.errors.length).length}/{hroImportRows.length} lignes prêtes.</>}
               </p>
