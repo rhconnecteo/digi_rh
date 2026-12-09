@@ -111,7 +111,14 @@ def periodes(user=Depends(rh_only)):
             LEFT JOIN public.suivi_pe_pp p ON p.matricule=ic.matricule_cnto AND p.fpr=ic.nom_fpr
             WHERE upper(trim(ic.statut))='CDI' AND NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL
               AND ({ELIGIBLE_FPR})
-            ORDER BY p.date_fin NULLS FIRST, ic.nom, ic.prenom
+            UNION ALL
+            SELECT p.id,p.matricule,p.fpr,m.nom_prenoms,m.nouvelle_fonction,m.nouveau_statut,p.motif,p.type_periode,p.date_debut,
+              EXISTS (SELECT 1 FROM public.historique_pe_pp h WHERE h.suivi_id=p.id AND h.decision='Renouvellement') OR COALESCE(p.date_fin>p.echeance_initiale,false),
+              p.date_fin,p.echeance_initiale,p.duree_initiale,p.duree_renouvellement,p.renouvelable,
+              CASE WHEN p.date_fin>p.echeance_initiale THEN p.date_fin END,p.decision,p.commentaire
+            FROM public.suivi_pe_pp p JOIN public.mouvements_internes m ON m.nouveau_matricule=p.matricule AND m.fpr=p.fpr
+            WHERE NOT EXISTS (SELECT 1 FROM identification_collaborateur ic WHERE ic.matricule_cnto=p.matricule AND ic.nom_fpr=p.fpr AND upper(trim(ic.statut))='CDI')
+            ORDER BY date_fin NULLS FIRST, nom_prenoms
         """).fetchall()
 
 class Decision(BaseModel):
@@ -311,7 +318,7 @@ def appliquer_mouvement(payload:MouvementCreate,user=Depends(rh_only)):
             raise HTTPException(422,"Échéance CDD obligatoire.")
         row=db.execute("""INSERT INTO public.mouvements_internes (collaborateur_id,fpr,motif,ancien_matricule,nouveau_matricule,nom_prenoms,ancienne_fonction,nouvelle_fonction,ancien_statut,nouveau_statut,date_effet,date_fin_contrat,auteur)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",(c["id"],payload.fpr,motif,c["matricule"],mat,c["nom_prenoms"],c["fonction"],f["fonction"],c["statut"],statut,payload.date_effet,payload.date_fin_contrat,str(user["id"]))).fetchone()
-        db.execute("""UPDATE public.collaborateur SET matricule=%s,statut=%s,fonction=%s,fpr=%s,date_debut_fonction=CASE WHEN fonction IS DISTINCT FROM %s THEN %s ELSE date_debut_fonction END WHERE id=%s""",(mat,statut,f["fonction"],payload.fpr,f["fonction"],payload.date_effet,c["id"]))
+        db.execute("""UPDATE public.collaborateur SET matricule=%s,statut=%s,fonction=%s,fpr=%s,date_debut_fonction=CASE WHEN fonction IS DISTINCT FROM %s OR %s THEN %s ELSE date_debut_fonction END WHERE id=%s""",(mat,statut,f["fonction"],payload.fpr,f["fonction"],motif=="Nomination au poste",payload.date_effet,c["id"]))
         if (statut or "").upper()=="CDI":
             fin=fin_periode(payload.date_effet,payload.duree)
             db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,duree_initiale) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",(mat,payload.fpr,motif,"PP" if motif=="Nomination au poste" else "PE",payload.date_effet,fin,fin,payload.duree))
