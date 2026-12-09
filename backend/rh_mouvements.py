@@ -12,8 +12,8 @@ from database import psycopg_connection_url
 router = APIRouter(prefix="/api/rh-mouvements")
 
 def rh_only(user=Depends(get_current_user)):
-    if user.get("role") != "rh":
-        raise HTTPException(403, "Accès réservé aux RH.")
+    if user.get("role") not in ("rh", "admin"):
+        raise HTTPException(403, "Accès réservé aux RH et aux administrateurs.")
     return user
 
 def connect():
