@@ -13,6 +13,7 @@ import OutilsIT from './components/OutilsIT/OutilsIT'
 import TestOutilRetour from './components/TestOutilRetour/TestOutilRetour'
 import { readJsonResponse } from './api'
 import { enableUiSound, playUiSound } from './uiFeedback'
+import SuiviPeriodes from './components/SuiviPeriodes'
 import './App.css'
 
 const appItems = [
@@ -21,17 +22,20 @@ const appItems = [
   'Collaborateur',
   'Création Outils',
   "Test d'outil et retour",
+  'Suivi PE / PP',
   'Vision 360°',
 ]
 const ACTIVE_ITEM_KEY = 'welcome-plus-active-item'
 
 function getAllowedAppItems(role) {
+  if (role === 'admin') return appItems
+  if (role === 'formateur') return []
   if (role === 'manager') return ["Test d'outil et retour"]
   if (role === 'collaborateur') return ['Collaborateur']
   if (role === 'it') return ['Création Outils', 'Vision 360°']
   const items = role === 'rh'
     ? appItems.filter(item => item !== "Test d'outil et retour")
-    : appItems.filter((item) => item !== 'Collaborateur' && item !== "Test d'outil et retour")
+    : appItems.filter((item) => item !== 'Suivi PE / PP' && item !== 'Collaborateur' && item !== "Test d'outil et retour")
   return role === 'admin'
     ? items
     : items.filter((item) => item !== 'Création Outils')
@@ -240,6 +244,8 @@ function App() {
           user={user}
           pendingTaskRequest={pendingCollaboratorTaskRequest}
         />
+      ) : visibleActiveItem === 'Suivi PE / PP' ? (
+        <SuiviPeriodes />
       ) : visibleActiveItem === 'Vision 360°' ? (
         <Vision360 />
       ) : visibleActiveItem === 'Création Outils' ? (
