@@ -284,6 +284,9 @@ export function SignaturePad({
 }
 
 const recruitmentDescriptions = {
+  'Nomination au poste': 'Mouvement interne vers une nouvelle fonction.',
+  'CDD-sation': 'Passage vers un contrat à durée déterminée.',
+  'CDI-sation': 'Passage vers un contrat à durée indéterminée.',
   'Nouveau poste': 'Création d’un poste qui n’existe pas encore.',
   Rajout: 'Augmentation de l’effectif sur un poste existant.',
   Remplacement: 'Remplacement d’un collaborateur sur un poste existant.',
