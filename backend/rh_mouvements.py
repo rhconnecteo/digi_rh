@@ -21,6 +21,7 @@ def connect():
 
 def ensure_schema():
     with connect() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id bigint NOT NULL REFERENCES public.collaborateur(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
         db.execute("""
         CREATE TABLE IF NOT EXISTS public.suivi_pe_pp (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -261,3 +262,57 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
             raise HTTPException(422,"Décision finale requise.")
         return db.execute("""UPDATE public.suivi_formation SET decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
         WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,payload.commentaire,identifiant)).fetchone()
+
+class MouvementCreate(BaseModel):
+    collaborateur_id: int
+    fpr: str
+    nouveau_matricule: str | None = None
+    date_effet: date
+    duree: Literal["45j","2m","3m","6m","1a"] | None = None
+    date_fin_contrat: date | None = None
+
+@router.get("/internes")
+def mouvements_internes(user=Depends(rh_only)):
+    with connect() as db:
+        return db.execute("SELECT * FROM public.mouvements_internes ORDER BY id DESC").fetchall()
+
+@router.get("/internes/fprs")
+def fprs_internes(user=Depends(rh_only)):
+    with connect() as db:
+        return db.execute(f"""SELECT cf.nom_fpr,cf.fonction,cf.type_de_recrutement AS motif,cf.statut
+        FROM creation_fpr cf WHERE ({ELIGIBLE_FPR}) AND cf.type_de_recrutement IN ('Nomination au poste','CDD-sation','CDI-sation') ORDER BY cf.nom_fpr""").fetchall()
+
+@router.post("/internes",status_code=201)
+def appliquer_mouvement(payload:MouvementCreate,user=Depends(rh_only)):
+    if payload.date_effet > date.today():
+        raise HTTPException(422,"Appliquer le mouvement à sa date d'effet.")
+    with connect() as db:
+        db.execute("LOCK TABLE public.collaborateur IN SHARE ROW EXCLUSIVE MODE")
+        c=db.execute("SELECT * FROM public.collaborateur WHERE id=%s AND date_depart IS NULL FOR UPDATE",(payload.collaborateur_id,)).fetchone()
+        fprs=db.execute(f"""SELECT cf.nom_fpr,cf.fonction,cf.type_de_recrutement AS motif FROM creation_fpr cf WHERE cf.nom_fpr=%s AND ({ELIGIBLE_FPR}) AND cf.type_de_recrutement IN ('Nomination au poste','CDD-sation','CDI-sation')""",(payload.fpr,)).fetchall()
+        if not c or len(fprs)!=1:
+            raise HTTPException(422,"Collaborateur actif et FPR interne validée unique requis.")
+        f=fprs[0]
+        motif=f["motif"]
+        mat=c["matricule"]
+        statut=c["statut"]
+        if motif!="Nomination au poste":
+            mat=(payload.nouveau_matricule or "").strip().upper()
+            if not (c["matricule"] or "").upper().startswith("CI") or not mat.startswith("CN") or len(mat)<=2:
+                raise HTTPException(422,"Ancien matricule CI et nouveau matricule CN requis.")
+            statut="CDI" if motif=="CDI-sation" else "CDD"
+        if db.execute("SELECT 1 FROM public.collaborateur WHERE upper(trim(matricule))=upper(trim(%s)) AND id<>%s",(mat,c["id"])).fetchone():
+            raise HTTPException(409,"Matricule déjà attribué.")
+        if db.execute("SELECT 1 FROM public.mouvements_internes WHERE collaborateur_id=%s AND fpr=%s",(c["id"],payload.fpr)).fetchone():
+            raise HTTPException(409,"Mouvement déjà appliqué.")
+        if (statut or "").upper()=="CDI" and not payload.duree:
+            raise HTTPException(422,"Durée PE/PP obligatoire.")
+        if motif=="CDD-sation" and (not payload.date_fin_contrat or payload.date_fin_contrat<payload.date_effet):
+            raise HTTPException(422,"Échéance CDD obligatoire.")
+        row=db.execute("""INSERT INTO public.mouvements_internes (collaborateur_id,fpr,motif,ancien_matricule,nouveau_matricule,nom_prenoms,ancienne_fonction,nouvelle_fonction,ancien_statut,nouveau_statut,date_effet,date_fin_contrat,auteur)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",(c["id"],payload.fpr,motif,c["matricule"],mat,c["nom_prenoms"],c["fonction"],f["fonction"],c["statut"],statut,payload.date_effet,payload.date_fin_contrat,str(user["id"]))).fetchone()
+        db.execute("""UPDATE public.collaborateur SET matricule=%s,statut=%s,fonction=%s,fpr=%s,date_debut_fonction=CASE WHEN fonction IS DISTINCT FROM %s THEN %s ELSE date_debut_fonction END WHERE id=%s""",(mat,statut,f["fonction"],payload.fpr,f["fonction"],payload.date_effet,c["id"]))
+        if (statut or "").upper()=="CDI":
+            fin=fin_periode(payload.date_effet,payload.duree)
+            db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,duree_initiale) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",(mat,payload.fpr,motif,"PP" if motif=="Nomination au poste" else "PE",payload.date_effet,fin,fin,payload.duree))
+        return row
