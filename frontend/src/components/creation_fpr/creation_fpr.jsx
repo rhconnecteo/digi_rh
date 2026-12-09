@@ -269,13 +269,13 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
         >
           {availableFormTabs.map((tab) => (
             <div key={tab.id} hidden={activeTab !== tab.id}>
-              <Formulaire
+              {user.role === 'demandeur' && <Formulaire
                 onCreated={handleCreated}
                 motifDemande={tab.motif}
                 fonctionOptions={fonctionOptions}
                 isLoadingFunctions={isLoadingFunctions}
                 functionsError={functionsError}
-              />
+              />}
               {activeTab === tab.id && ['rh','admin'].includes(user.role) && <MouvementsInternes motif={tab.motif} />}
             </div>
           ))}
