@@ -82,7 +82,20 @@ def fin_periode(debut: date, duree: str):
 @router.get("/periodes")
 def periodes(user=Depends(rh_only)):
     with connect() as db:
-        return db.execute("SELECT * FROM public.suivi_pe_pp ORDER BY date_fin, id").fetchall()
+        return db.execute(f"""
+            SELECT p.id, ic.matricule_cnto AS matricule, ic.nom_fpr AS fpr,
+              concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms, cf.fonction,
+              ic.statut, cf.type_de_recrutement AS motif,
+              CASE WHEN cf.type_de_recrutement='Nomination au poste' THEN 'PP' ELSE 'PE' END AS type_periode,
+              COALESCE(p.date_debut,ic.date_embauche) AS date_debut,
+              p.date_fin, COALESCE(p.decision,'À renseigner') AS decision, p.commentaire
+            FROM identification_collaborateur ic
+            JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
+            LEFT JOIN public.suivi_pe_pp p ON p.matricule=ic.matricule_cnto AND p.fpr=ic.nom_fpr
+            WHERE upper(trim(ic.statut))='CDI' AND NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL
+              AND ({ELIGIBLE_FPR})
+            ORDER BY p.date_fin NULLS FIRST, ic.nom, ic.prenom
+        """).fetchall()
 
 class Decision(BaseModel):
     decision: Literal["Renouvellement","Validée","Fin PE","Fin PP","Abandon de poste","Abandon de formation"]
@@ -128,7 +141,7 @@ def create_periode(payload: PeriodeCreate, user=Depends(rh_only)):
         fpr = db.execute(f"SELECT cf.nom_fpr, cf.type_de_recrutement FROM creation_fpr cf WHERE cf.nom_fpr=%s AND ({ELIGIBLE_FPR})", (payload.fpr,)).fetchone()
         if not fpr or fpr["type_de_recrutement"] != payload.motif:
             raise HTTPException(422,"FPR validée et motif correspondant requis.")
-        if not db.execute("SELECT 1 FROM public.collaborateur WHERE matricule=%s AND date_depart IS NULL",(payload.matricule,)).fetchone():
+        if not db.execute("SELECT 1 FROM identification_collaborateur WHERE matricule_cnto=%s AND nom_fpr=%s AND upper(trim(statut))='CDI'",(payload.matricule,payload.fpr)).fetchone():
             raise HTTPException(422,"Collaborateur actif requis.")
         row = db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin)
         VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
