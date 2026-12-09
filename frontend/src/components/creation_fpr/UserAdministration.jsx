@@ -14,6 +14,7 @@ const roleOptions = [
   ['collaborateur', 'Collaborateur'],
   ['it', 'IT'],
   ['manager', 'Manager (Supérieur hiérarchique)'],
+  ['formateur', 'Formateur'],
 ]
 
 function roleRequiresPoles(role) {
