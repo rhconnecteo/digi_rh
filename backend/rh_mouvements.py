@@ -48,6 +48,16 @@ def ensure_schema():
         )
         """)
 
+        db.execute("""
+        CREATE TABLE IF NOT EXISTS public.suivi_formation (
+          id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          matricule text NOT NULL, fpr text NOT NULL, formateur text NOT NULL,
+          date_debut date NOT NULL, date_fin date NOT NULL,
+          decision text NOT NULL DEFAULT 'En cours', commentaire text,
+          UNIQUE(matricule,fpr), CHECK(date_fin >= date_debut)
+        )
+        """)
+
 @router.get("/collaborateurs")
 def collaborateurs(q: str = "", user=Depends(rh_only)):
     with connect() as db:
@@ -100,3 +110,75 @@ def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
             (identifiant,row["date_fin"],fin,payload.decision,payload.commentaire,str(user.get("id",""))))
         return db.execute("""UPDATE public.suivi_pe_pp SET date_fin=%s,decision=%s,commentaire=%s
             WHERE id=%s RETURNING *""",(fin,"En cours" if payload.decision=="Renouvellement" else payload.decision,payload.commentaire,identifiant)).fetchone()
+
+
+from pydantic import Field
+from recrutement.router import ELIGIBLE_FPR
+
+class PeriodeCreate(BaseModel):
+    matricule: str = Field(min_length=1)
+    fpr: str = Field(min_length=1)
+    motif: Literal["Nouveau poste","Rajout","Remplacement","Basculement CDD","Basculement CDI","Nomination au poste"]
+    date_debut: date
+    duree: Literal["45j","2m","3m","6m","1a"]
+
+@router.post("/periodes", status_code=201)
+def create_periode(payload: PeriodeCreate, user=Depends(rh_only)):
+    with connect() as db:
+        fpr = db.execute(f"SELECT cf.nom_fpr, cf.type_de_recrutement FROM creation_fpr cf WHERE cf.nom_fpr=%s AND ({ELIGIBLE_FPR})", (payload.fpr,)).fetchone()
+        if not fpr or fpr["type_de_recrutement"] != payload.motif:
+            raise HTTPException(422,"FPR validée et motif correspondant requis.")
+        if not db.execute("SELECT 1 FROM public.collaborateur WHERE matricule=%s AND date_depart IS NULL",(payload.matricule,)).fetchone():
+            raise HTTPException(422,"Collaborateur actif requis.")
+        row = db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin)
+        VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
+        (payload.matricule,payload.fpr,payload.motif,"PP" if payload.motif=="Nomination au poste" else "PE",payload.date_debut,fin_periode(payload.date_debut,payload.duree))).fetchone()
+        if not row:
+            raise HTTPException(409,"Période déjà enregistrée.")
+        return row
+
+@router.get("/periodes/{identifiant}/historique")
+def historique(identifiant:int,user=Depends(rh_only)):
+    with connect() as db:
+        return db.execute("SELECT * FROM public.historique_pe_pp WHERE suivi_id=%s ORDER BY cree_le DESC",(identifiant,)).fetchall()
+
+class FormationCreate(BaseModel):
+    matricule: str = Field(min_length=1)
+    fpr: str = Field(min_length=1)
+    formateur: str = Field(min_length=1)
+    date_debut: date
+    date_fin: date
+
+class FormationDecision(BaseModel):
+    decision: Literal["Validée","Non validée","Abandon de formation","Abandon de poste"]
+    commentaire: str = Field(min_length=1)
+
+@router.get("/formations")
+def formations(user=Depends(rh_only)):
+    with connect() as db:
+        return db.execute("SELECT * FROM public.suivi_formation ORDER BY date_fin,id").fetchall()
+
+@router.post("/formations",status_code=201)
+def create_formation(payload:FormationCreate,user=Depends(rh_only)):
+    if payload.date_fin < payload.date_debut:
+        raise HTTPException(422,"Dates incohérentes.")
+    with connect() as db:
+        if not db.execute(f"SELECT 1 FROM creation_fpr cf WHERE cf.nom_fpr=%s AND ({ELIGIBLE_FPR})",(payload.fpr,)).fetchone():
+            raise HTTPException(422,"FPR validée requise.")
+        if not db.execute("SELECT 1 FROM public.collaborateur WHERE matricule=%s AND date_depart IS NULL",(payload.matricule,)).fetchone():
+            raise HTTPException(422,"Collaborateur actif requis.")
+        row=db.execute("""INSERT INTO public.suivi_formation (matricule,fpr,formateur,date_debut,date_fin)
+        VALUES (%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
+        (payload.matricule,payload.fpr,payload.formateur,payload.date_debut,payload.date_fin)).fetchone()
+        if not row:
+            raise HTTPException(409,"Formation déjà enregistrée.")
+        return row
+
+@router.put("/formations/{identifiant}")
+def update_formation(identifiant:int,payload:FormationDecision,user=Depends(rh_only)):
+    with connect() as db:
+        row=db.execute("""UPDATE public.suivi_formation SET decision=%s,commentaire=%s
+        WHERE id=%s AND decision='En cours' RETURNING *""",(payload.decision,payload.commentaire,identifiant)).fetchone()
+        if not row:
+            raise HTTPException(409,"Formation absente ou déjà clôturée.")
+        return row
