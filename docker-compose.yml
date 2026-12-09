@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile
     env_file:
       - ./backend/.env
+    environment:
+      FRONTEND_URL: http://10.160.50.11:7002
     ports:
       - "7001:7001"
     volumes:
