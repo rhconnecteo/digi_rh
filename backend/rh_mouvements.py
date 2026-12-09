@@ -35,6 +35,10 @@ def ensure_schema():
             UNIQUE (matricule, fpr)
         )
         """)
+        db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS echeance_initiale date")
+        db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS duree_initiale text")
+        db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS duree_renouvellement text")
+        db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS renouvelable boolean")
         db.execute("""
         CREATE TABLE IF NOT EXISTS public.historique_pe_pp (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -48,6 +52,9 @@ def ensure_schema():
         )
         """)
 
+        db.execute("""UPDATE public.suivi_pe_pp p SET echeance_initiale=COALESCE(
+            (SELECT h.ancienne_fin FROM public.historique_pe_pp h WHERE h.suivi_id=p.id ORDER BY h.id LIMIT 1),p.date_fin)
+            WHERE p.echeance_initiale IS NULL""")
         db.execute("""
         CREATE TABLE IF NOT EXISTS public.suivi_formation (
           id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -88,7 +95,9 @@ def periodes(user=Depends(rh_only)):
               ic.statut, cf.type_de_recrutement AS motif,
               CASE WHEN cf.type_de_recrutement='Nomination au poste' THEN 'PP' ELSE 'PE' END AS type_periode,
               COALESCE(p.date_debut,ic.date_embauche) AS date_debut,
-              p.date_fin, COALESCE(p.decision,'À renseigner') AS decision, p.commentaire
+              p.date_fin, p.echeance_initiale, p.duree_initiale, p.duree_renouvellement, p.renouvelable,
+              CASE WHEN p.date_fin > p.echeance_initiale THEN p.date_fin END AS nouvelle_echeance,
+              COALESCE(p.decision,'À renseigner') AS decision, p.commentaire
             FROM identification_collaborateur ic
             JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
             LEFT JOIN public.suivi_pe_pp p ON p.matricule=ic.matricule_cnto AND p.fpr=ic.nom_fpr
@@ -98,9 +107,10 @@ def periodes(user=Depends(rh_only)):
         """).fetchall()
 
 class Decision(BaseModel):
-    decision: Literal["Renouvellement","Validée","Fin PE","Fin PP","Abandon de poste","Abandon de formation"]
+    decision: Literal["Renouvellement","En cours","Fin PE","Fin PP","Abandon de poste"]
     duree: Literal["45j","2m","3m","6m","1a"] | None = None
     commentaire: str = ""
+    renouvelable: bool | None = None
 
 @router.put("/periodes/{identifiant}")
 def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
@@ -112,6 +122,8 @@ def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
             raise HTTPException(409,"Période déjà clôturée.")
         fin = row["date_fin"]
         if payload.decision == "Renouvellement":
+            if payload.renouvelable is not True:
+                raise HTTPException(422,"Indiquer que la période est renouvelable.")
             if not payload.duree:
                 raise HTTPException(422,"Durée obligatoire.")
             fin = fin_periode(fin + timedelta(days=1), payload.duree)
@@ -121,8 +133,10 @@ def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
             (suivi_id,ancienne_fin,nouvelle_fin,decision,commentaire,auteur)
             VALUES (%s,%s,%s,%s,%s,%s)""",
             (identifiant,row["date_fin"],fin,payload.decision,payload.commentaire,str(user.get("id",""))))
-        return db.execute("""UPDATE public.suivi_pe_pp SET date_fin=%s,decision=%s,commentaire=%s
-            WHERE id=%s RETURNING *""",(fin,"En cours" if payload.decision=="Renouvellement" else payload.decision,payload.commentaire,identifiant)).fetchone()
+        return db.execute("""UPDATE public.suivi_pe_pp SET date_fin=%s,decision=%s,commentaire=%s,
+            renouvelable=COALESCE(%s,renouvelable),
+            duree_renouvellement=COALESCE(%s,duree_renouvellement)
+            WHERE id=%s RETURNING *""",(fin,"En cours" if payload.decision=="Renouvellement" else payload.decision,payload.commentaire,payload.renouvelable,payload.duree if payload.decision=="Renouvellement" else None,identifiant)).fetchone()
 
 
 from pydantic import Field
@@ -134,6 +148,7 @@ class PeriodeCreate(BaseModel):
     motif: Literal["Nouveau poste","Rajout","Remplacement","Basculement CDD","Basculement CDI","Nomination au poste"]
     date_debut: date
     duree: Literal["45j","2m","3m","6m","1a"]
+    renouvelable: bool | None = None
 
 @router.post("/periodes", status_code=201)
 def create_periode(payload: PeriodeCreate, user=Depends(rh_only)):
@@ -143,9 +158,9 @@ def create_periode(payload: PeriodeCreate, user=Depends(rh_only)):
             raise HTTPException(422,"FPR validée et motif correspondant requis.")
         if not db.execute("SELECT 1 FROM identification_collaborateur WHERE matricule_cnto=%s AND nom_fpr=%s AND upper(trim(statut))='CDI'",(payload.matricule,payload.fpr)).fetchone():
             raise HTTPException(422,"Collaborateur actif requis.")
-        row = db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin)
-        VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
-        (payload.matricule,payload.fpr,payload.motif,"PP" if payload.motif=="Nomination au poste" else "PE",payload.date_debut,fin_periode(payload.date_debut,payload.duree))).fetchone()
+        row = db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,duree_initiale,renouvelable)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
+        (payload.matricule,payload.fpr,payload.motif,"PP" if payload.motif=="Nomination au poste" else "PE",payload.date_debut,fin_periode(payload.date_debut,payload.duree),fin_periode(payload.date_debut,payload.duree),payload.duree,payload.renouvelable)).fetchone()
         if not row:
             raise HTTPException(409,"Période déjà enregistrée.")
         return row
