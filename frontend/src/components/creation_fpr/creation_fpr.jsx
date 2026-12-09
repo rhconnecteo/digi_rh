@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Collaborateurs from './Collaborateurs/Collaborateurs'
+import MouvementsInternes from './MouvementsInternes'
 import Formulaire from './Formulaire/Formulaire'
 import ListeFpr from './ListeFpr/ListeFpr'
 import SuiviRecrutement from './SuiviRecrutement/SuiviRecrutement'
@@ -275,6 +276,7 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
                 isLoadingFunctions={isLoadingFunctions}
                 functionsError={functionsError}
               />
+              {activeTab === tab.id && ['rh','admin'].includes(user.role) && <MouvementsInternes motif={tab.motif} />}
             </div>
           ))}
           {activeTab === 'liste' && (
