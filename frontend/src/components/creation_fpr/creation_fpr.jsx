@@ -22,7 +22,7 @@ const consultTabs = [
 ]
 
 function CreationFpr({ user, openPendingTaskRequest = null }) {
-  const availableFormTabs = user.role === 'demandeur' ? formTabs : []
+  const availableFormTabs = user.role === 'demandeur' ? formTabs.slice(0, 3) : ['rh', 'admin'].includes(user.role) ? formTabs.slice(3) : []
   const availableConsultTabs = consultTabs
   const allTabs = [...availableFormTabs, ...availableConsultTabs]
   const activeTabStorageKey = `fpr-active-tab-${user.id}`
@@ -75,7 +75,7 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
   }, [activeTab])
 
   useEffect(() => {
-    if (user.role !== 'demandeur') return undefined
+    if (!['demandeur', 'rh', 'admin'].includes(user.role)) return undefined
 
     const controller = new AbortController()
     async function loadFonctions() {
