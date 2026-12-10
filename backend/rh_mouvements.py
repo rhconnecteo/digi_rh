@@ -351,17 +351,16 @@ def hse_only(user=Depends(get_current_user)):
         raise HTTPException(403,"Accès HSE réservé.")
     return user
 
-NOUVELLE_EMBAUCHE = """NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ic.date_embauche IS NOT NULL
- AND NULLIF(trim(ic.nom_fpr),'') IS NOT NULL
- AND COALESCE(cf.type_de_recrutement,'') NOT IN ('Nomination au poste','CDI-sation','CDD-sation')"""
+NOUVELLE_EMBAUCHE = """NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ic.date_embauche IS NOT NULL AND NULLIF(trim(ic.nom_fpr),'') IS NOT NULL"""
 
 @router.get("/sante/visites")
-def visites_embauche(user=Depends(hse_only)):
+def visites_embauche(organisme: Literal["OSTIE","FUNHECE"]="OSTIE",user=Depends(hse_only)):
     with connect() as db:
         return db.execute(f"""SELECT ic.id,ic.matricule_cnto AS matricule,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms,ic.date_embauche,ic.statut,v.date_visite,v.resultat
-        FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
+        FROM identification_collaborateur ic
         LEFT JOIN public.visites_nouvelles_embauches v ON v.identification_id=ic.id
-        WHERE {NOUVELLE_EMBAUCHE} ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""").fetchall()
+        WHERE {NOUVELLE_EMBAUCHE} AND translate(upper(trim(ic.statut)),'ÉÈ','EE') = ANY(%s)
+        ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""",(["CDI","CDD"] if organisme=="OSTIE" else ["INTERIMAIRE"],)).fetchall()
 
 class VisiteEmbauche(BaseModel):
     effectuee: bool
@@ -370,7 +369,7 @@ class VisiteEmbauche(BaseModel):
 @router.put("/sante/visites/{identifiant}")
 def enregistrer_visite(identifiant:int,payload:VisiteEmbauche,user=Depends(hse_only)):
     with connect() as db:
-        if not db.execute(f"SELECT 1 FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr WHERE ic.id=%s AND {NOUVELLE_EMBAUCHE}",(identifiant,)).fetchone():
+        if not db.execute(f"SELECT 1 FROM identification_collaborateur ic WHERE ic.id=%s AND {NOUVELLE_EMBAUCHE}",(identifiant,)).fetchone():
             raise HTTPException(404,"Nouvelle embauche introuvable.")
         if not payload.effectuee:
             db.execute("DELETE FROM public.visites_nouvelles_embauches WHERE identification_id=%s",(identifiant,))
