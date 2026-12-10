@@ -2,6 +2,7 @@ import os
 import calendar
 from datetime import date, timedelta
 from typing import Literal
+from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 from fastapi import APIRouter, Depends, HTTPException
@@ -22,7 +23,12 @@ def connect():
 def ensure_schema():
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS public.affiliations_sante (collaborateur_id bigint REFERENCES public.collaborateur(id), organisme text NOT NULL CHECK (organisme IN ('OSTIE','FUNHECE','ASCOMA')), beneficiaire text NOT NULL, numero text, etat text, date_affiliation date, auteur text NOT NULL, PRIMARY KEY(collaborateur_id,organisme,beneficiaire))")
-        db.execute("CREATE TABLE IF NOT EXISTS public.visites_nouvelles_embauches (identification_id bigint PRIMARY KEY, date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
+        db.execute("""DO $ BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='visites_nouvelles_embauches' AND column_name='identification_id' AND data_type='bigint') THEN
+                ALTER TABLE public.visites_nouvelles_embauches RENAME TO visites_nouvelles_embauches_legacy_bigint;
+            END IF;
+        END $""")
+        db.execute("CREATE TABLE IF NOT EXISTS public.visites_nouvelles_embauches (identification_id uuid PRIMARY KEY REFERENCES identification_collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS public.visites_embauche (collaborateur_id bigint PRIMARY KEY REFERENCES public.collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
         db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id bigint NOT NULL REFERENCES public.collaborateur(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
@@ -367,7 +373,7 @@ class VisiteEmbauche(BaseModel):
     resultat: Literal["Apte","Inapte"] | None = None
 
 @router.put("/sante/visites/{identifiant}")
-def enregistrer_visite(identifiant:int,payload:VisiteEmbauche,user=Depends(hse_only)):
+def enregistrer_visite(identifiant:UUID,payload:VisiteEmbauche,user=Depends(hse_only)):
     with connect() as db:
         if not db.execute(f"SELECT 1 FROM identification_collaborateur ic WHERE ic.id=%s AND {NOUVELLE_EMBAUCHE}",(identifiant,)).fetchone():
             raise HTTPException(404,"Nouvelle embauche introuvable.")
