@@ -23,11 +23,9 @@ def connect():
 def ensure_schema():
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS public.affiliations_sante (collaborateur_id bigint REFERENCES public.collaborateur(id), organisme text NOT NULL CHECK (organisme IN ('OSTIE','FUNHECE','ASCOMA')), beneficiaire text NOT NULL, numero text, etat text, date_affiliation date, auteur text NOT NULL, PRIMARY KEY(collaborateur_id,organisme,beneficiaire))")
-        db.execute("""DO $ BEGIN
-            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='visites_nouvelles_embauches' AND column_name='identification_id' AND data_type='bigint') THEN
-                ALTER TABLE public.visites_nouvelles_embauches RENAME TO visites_nouvelles_embauches_legacy_bigint;
-            END IF;
-        END $""")
+        visit_column = db.execute("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='visites_nouvelles_embauches' AND column_name='identification_id'").fetchone()
+        if visit_column and visit_column["data_type"] == "bigint":
+            db.execute("ALTER TABLE public.visites_nouvelles_embauches RENAME TO visites_nouvelles_embauches_legacy_bigint")
         db.execute("CREATE TABLE IF NOT EXISTS public.visites_nouvelles_embauches (identification_id uuid PRIMARY KEY REFERENCES identification_collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS public.visites_embauche (collaborateur_id bigint PRIMARY KEY REFERENCES public.collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
