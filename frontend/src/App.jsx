@@ -15,6 +15,7 @@ import { readJsonResponse } from './api'
 import { enableUiSound, playUiSound } from './uiFeedback'
 import SuiviPeriodes from './components/SuiviPeriodes'
 import SuiviFormation from './components/SuiviFormation'
+import Sante from './components/Sante'
 import './App.css'
 
 const appItems = [
@@ -25,6 +26,7 @@ const appItems = [
   "Test d'outil et retour",
   'Suivi PE / PP',
   'Formation',
+  'Santé',
   'Vision 360°',
 ]
 const ACTIVE_ITEM_KEY = 'welcome-plus-active-item'
@@ -37,7 +39,7 @@ function getAllowedAppItems(role) {
   if (role === 'it') return ['Création Outils', 'Vision 360°']
   const items = role === 'rh'
     ? appItems.filter(item => item !== "Test d'outil et retour")
-    : appItems.filter((item) => item !== 'Formation' && item !== 'Suivi PE / PP' && item !== 'Collaborateur' && item !== "Test d'outil et retour")
+    : appItems.filter((item) => item !== 'Santé' && item !== 'Formation' && item !== 'Suivi PE / PP' && item !== 'Collaborateur' && item !== "Test d'outil et retour")
   return role === 'admin'
     ? items
     : items.filter((item) => item !== 'Création Outils')
@@ -246,6 +248,8 @@ function App() {
           user={user}
           pendingTaskRequest={pendingCollaboratorTaskRequest}
         />
+      ) : visibleActiveItem === 'Santé' ? (
+        <Sante />
       ) : visibleActiveItem === 'Formation' ? (
         <SuiviFormation user={user} />
       ) : visibleActiveItem === 'Suivi PE / PP' ? (
