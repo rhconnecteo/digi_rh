@@ -1,3 +1,4 @@
+import PdfPages from './PdfPages'
 import { useEffect, useState } from 'react'
 import { SignaturePad } from '../Formulaire/Formulaire'
 import { getSignatureSteps, getStepSignature } from '../Formulaire/signatureSteps'
@@ -193,8 +194,7 @@ function FprSignatureWorkflow({ fpr, user, onSaved, onClose }) {
               </div>
               {previewError && <p className="form-feedback form-error" role="alert">{previewError}</p>}
               {previewUrl ? (
-                <iframe
-                  className="fpr-signing-pdf-frame"
+                <PdfPages
                   src={`${previewUrl}#page=2&view=Fit&pagemode=none`}
                   title={`Aperçu PDF de la FPR ${fpr.nom_fpr}`}
                 />
