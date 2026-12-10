@@ -21,6 +21,7 @@ def connect():
 
 def ensure_schema():
     with connect() as db:
+        db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
         db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id bigint NOT NULL REFERENCES public.collaborateur(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
         db.execute("""
         CREATE TABLE IF NOT EXISTS public.suivi_pe_pp (
@@ -220,7 +221,7 @@ def formation_options(user=Depends(rh_only)):
             "formateurs":db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall(),
             "collaborateurs":db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
             FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
-            WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
+            WHERE ic.formation_necessaire IS TRUE AND NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
             AND NOT EXISTS (SELECT 1 FROM public.suivi_formation sf WHERE sf.matricule=ic.matricule_cnto AND sf.fpr=ic.nom_fpr)
             ORDER BY nom_prenoms""").fetchall()
         }
@@ -244,8 +245,8 @@ def create_formation(payload:FormationCreate,user=Depends(rh_only)):
         if not trainer:
             raise HTTPException(422,"Formateur actif requis.")
         if not db.execute(f"""SELECT 1 FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
-        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone():
-            raise HTTPException(422,"Identification et FPR validée requises.")
+        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ic.formation_necessaire IS TRUE AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone():
+            raise HTTPException(422,"Formation demandée par le HRBP et FPR validée requises.")
         row=db.execute("""INSERT INTO public.suivi_formation (matricule,fpr,formateur,formateur_id,date_debut,date_fin)
         VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
         (payload.matricule,payload.fpr,trainer["nom_prenom"],trainer["id"],payload.date_debut,payload.date_fin)).fetchone()
