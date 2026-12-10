@@ -163,3 +163,9 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 .fpr-signing-workspace .fpr-signing-preview{min-width:0;max-height:none!important;overflow:visible!important;align-self:start}
 .fpr-signing-workspace .fpr-signing-pdf-frame{display:block;width:100%;height:max(850px,105vh)!important;min-height:850px!important;max-height:none!important;border:0}
 .fpr-signing-workspace{align-items:start;max-height:none!important}
+
+/* PDF viewer: fit entire page initially, allow outer workspace to scroll. */
+.app-shell .fpr-pdf-viewer{height:auto!important;max-height:none!important;overflow:visible!important;position:relative!important}
+.app-shell .fpr-list-pdf-frame{display:block;width:100%;height:calc(100dvh - 100px)!important;min-height:560px!important;max-height:none!important;flex-shrink:0}
+.app-shell .fpr-signing-workspace .fpr-signing-pdf-frame{height:calc(100dvh - 100px)!important;min-height:560px!important;max-height:none!important}
+@media(max-height:650px){.app-shell .fpr-list-pdf-frame,.app-shell .fpr-signing-workspace .fpr-signing-pdf-frame{min-height:420px!important}}
