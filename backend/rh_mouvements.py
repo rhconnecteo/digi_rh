@@ -22,6 +22,7 @@ def connect():
 def ensure_schema():
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS public.affiliations_sante (collaborateur_id bigint REFERENCES public.collaborateur(id), organisme text NOT NULL CHECK (organisme IN ('OSTIE','FUNHECE','ASCOMA')), beneficiaire text NOT NULL, numero text, etat text, date_affiliation date, auteur text NOT NULL, PRIMARY KEY(collaborateur_id,organisme,beneficiaire))")
+        db.execute("CREATE TABLE IF NOT EXISTS public.visites_nouvelles_embauches (identification_id bigint PRIMARY KEY, date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS public.visites_embauche (collaborateur_id bigint PRIMARY KEY REFERENCES public.collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
         db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id bigint NOT NULL REFERENCES public.collaborateur(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
@@ -350,12 +351,17 @@ def hse_only(user=Depends(get_current_user)):
         raise HTTPException(403,"Accès HSE réservé.")
     return user
 
+NOUVELLE_EMBAUCHE = """NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ic.date_embauche IS NOT NULL
+ AND NULLIF(trim(ic.nom_fpr),'') IS NOT NULL
+ AND COALESCE(cf.type_de_recrutement,'') NOT IN ('Nomination au poste','CDI-sation','CDD-sation')"""
+
 @router.get("/sante/visites")
 def visites_embauche(user=Depends(hse_only)):
     with connect() as db:
-        return db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut,v.date_visite,v.resultat
-        FROM public.collaborateur c LEFT JOIN public.visites_embauche v ON v.collaborateur_id=c.id
-        WHERE c.date_depart IS NULL AND c.date_embauche IS NOT NULL ORDER BY c.date_embauche DESC,c.nom_prenoms""").fetchall()
+        return db.execute(f"""SELECT ic.id,ic.matricule_cnto AS matricule,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms,ic.date_embauche,ic.statut,v.date_visite,v.resultat
+        FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
+        LEFT JOIN public.visites_nouvelles_embauches v ON v.identification_id=ic.id
+        WHERE {NOUVELLE_EMBAUCHE} ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""").fetchall()
 
 class VisiteEmbauche(BaseModel):
     effectuee: bool
@@ -364,14 +370,14 @@ class VisiteEmbauche(BaseModel):
 @router.put("/sante/visites/{identifiant}")
 def enregistrer_visite(identifiant:int,payload:VisiteEmbauche,user=Depends(hse_only)):
     with connect() as db:
-        if not db.execute("SELECT 1 FROM public.collaborateur WHERE id=%s AND date_depart IS NULL",(identifiant,)).fetchone():
-            raise HTTPException(404,"Collaborateur actif introuvable.")
+        if not db.execute(f"SELECT 1 FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr WHERE ic.id=%s AND {NOUVELLE_EMBAUCHE}",(identifiant,)).fetchone():
+            raise HTTPException(404,"Nouvelle embauche introuvable.")
         if not payload.effectuee:
-            db.execute("DELETE FROM public.visites_embauche WHERE collaborateur_id=%s",(identifiant,))
+            db.execute("DELETE FROM public.visites_nouvelles_embauches WHERE identification_id=%s",(identifiant,))
             return {"date_visite":None,"resultat":None}
-        return db.execute("""INSERT INTO public.visites_embauche (collaborateur_id,date_visite,resultat,auteur)
+        return db.execute("""INSERT INTO public.visites_nouvelles_embauches (identification_id,date_visite,resultat,auteur)
         VALUES (%s,(now() AT TIME ZONE 'Indian/Antananarivo')::date,%s,%s)
-        ON CONFLICT (collaborateur_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur
+        ON CONFLICT (identification_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur
         RETURNING date_visite,resultat""",(identifiant,payload.resultat,str(user["id"]))).fetchone()
 
 def beneficiaires_sante(db, organisme):
