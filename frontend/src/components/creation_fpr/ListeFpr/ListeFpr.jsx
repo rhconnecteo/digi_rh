@@ -374,7 +374,7 @@ function ListeFpr({
           </div>
           <iframe
             className="fpr-list-pdf-frame"
-            src={`/api/creation-fpr/${selectedPdf.id}/pdf?disposition=inline`}
+            src={`/api/creation-fpr/${selectedPdf.id}/pdf?disposition=inline#view=Fit&page=1`}
             title={`Aperçu PDF de la FPR ${selectedPdf.nom_fpr}`}
           />
         </section>
