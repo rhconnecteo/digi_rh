@@ -21,6 +21,7 @@ def connect():
 
 def ensure_schema():
     with connect() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS public.affiliations_sante (collaborateur_id bigint REFERENCES public.collaborateur(id), organisme text NOT NULL CHECK (organisme IN ('OSTIE','FUNHECE','ASCOMA')), beneficiaire text NOT NULL, numero text, etat text, date_affiliation date, auteur text NOT NULL, PRIMARY KEY(collaborateur_id,organisme,beneficiaire))")
         db.execute("CREATE TABLE IF NOT EXISTS public.visites_embauche (collaborateur_id bigint PRIMARY KEY REFERENCES public.collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
         db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id bigint NOT NULL REFERENCES public.collaborateur(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
@@ -372,3 +373,54 @@ def enregistrer_visite(identifiant:int,payload:VisiteEmbauche,user=Depends(hse_o
         VALUES (%s,(now() AT TIME ZONE 'Indian/Antananarivo')::date,%s,%s)
         ON CONFLICT (collaborateur_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur
         RETURNING date_visite,resultat""",(identifiant,payload.resultat,str(user["id"]))).fetchone()
+
+def beneficiaires_sante(db, organisme):
+    personnes=db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut,to_jsonb(ic) AS famille
+        FROM public.collaborateur c LEFT JOIN LATERAL (SELECT i.* FROM identification_collaborateur i WHERE i.matricule_cnto=c.matricule ORDER BY i.id DESC LIMIT 1) ic ON true
+        WHERE c.date_depart IS NULL ORDER BY c.date_embauche DESC NULLS LAST,c.nom_prenoms""").fetchall()
+    suivis=db.execute("SELECT * FROM public.affiliations_sante WHERE organisme=%s",(organisme,)).fetchall()
+    index={(s["collaborateur_id"],s["beneficiaire"]):s for s in suivis}
+    resultat=[]
+    for p in personnes:
+        statut=(p["statut"] or "").strip().upper().replace("É","E")
+        if statut not in (("INTERIMAIRE",) if organisme=="FUNHECE" else ("CDI","CDD")): continue
+        famille=p.pop("famille") or {}
+        membres=[("principal",p["nom_prenoms"],"Collaborateur",None)]
+        if organisme=="ASCOMA":
+            situation=(famille.get("situation_matrimoniale") or "").casefold().replace("é","e")
+            if situation.startswith("marie") and famille.get("nom_conjoint"):
+                membres.append(("conjoint",famille["nom_conjoint"],"Conjoint",None))
+            for i in range(1,7):
+                nom=famille.get(f"enfant_{i}")
+                naissance=famille.get(f"date_naissance_enfant_{i}")
+                if not nom or not naissance: continue
+                try: d=date.fromisoformat(str(naissance)[:10])
+                except ValueError: continue
+                today=date.today()
+                age=today.year-d.year-((today.month,today.day)<(d.month,d.day))
+                if 0<=age<21: membres.append((f"enfant_{i}",nom,"Enfant",age))
+        for cle,nom,lien,age in membres:
+            s=index.get((p["id"],cle),{})
+            resultat.append({**p,"beneficiaire":cle,"nom_beneficiaire":nom,"lien":lien,"age":age,"numero":s.get("numero"),"etat":s.get("etat") or "En attente de remplissage du dossier","date_affiliation":s.get("date_affiliation")})
+    return resultat
+
+@router.get("/sante/affiliations/{organisme}")
+def affiliations_sante(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],user=Depends(hse_only)):
+    with connect() as db: return beneficiaires_sante(db,organisme)
+
+class AffiliationSante(BaseModel):
+    affilie: bool=False
+    numero: str | None=None
+    etat: Literal["En attente de remplissage du dossier","Carte déjà reçue"] | None=None
+
+@router.put("/sante/affiliations/{organisme}/{identifiant}/{beneficiaire}")
+def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:int,beneficiaire:str,payload:AffiliationSante,user=Depends(hse_only)):
+    with connect() as db:
+        if not any(r["id"]==identifiant and r["beneficiaire"]==beneficiaire for r in beneficiaires_sante(db,organisme)):
+            raise HTTPException(422,"Bénéficiaire non éligible.")
+        numero=(payload.numero or "").strip() or None
+        if organisme=="ASCOMA" and payload.etat=="Carte déjà reçue" and not numero:
+            raise HTTPException(422,"Numéro ASCOMA obligatoire.")
+        return db.execute("""INSERT INTO public.affiliations_sante (collaborateur_id,organisme,beneficiaire,numero,etat,date_affiliation,auteur)
+        VALUES (%s,%s,%s,%s,%s,CASE WHEN %s THEN CURRENT_DATE END,%s)
+        ON CONFLICT (collaborateur_id,organisme,beneficiaire) DO UPDATE SET numero=EXCLUDED.numero,etat=EXCLUDED.etat,date_affiliation=CASE WHEN EXCLUDED.date_affiliation IS NULL THEN NULL ELSE COALESCE(affiliations_sante.date_affiliation,EXCLUDED.date_affiliation) END,auteur=EXCLUDED.auteur RETURNING *""",(identifiant,organisme,beneficiaire,numero,payload.etat,payload.affilie,str(user["id"]))).fetchone()
