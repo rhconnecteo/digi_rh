@@ -287,6 +287,7 @@ function Collaborateurs({
   const activeSection = user?.role === 'collaborateur' ? 'collaborateur' : ['hrbp','hro'].includes(savedSection) && user?.role !== 'rh' ? 'liste' : savedSection
   useEffect(()=>{if(['hrbp','hro'].includes(pendingTaskRequest?.action) && user?.role==='rh') setActiveSection(pendingTaskRequest.action)},[pendingTaskRequest,user?.role,setActiveSection])
   const [activeCollaboratorSection, setActiveCollaboratorSection] = useSessionState(`collaborator-detail:${user?.id}`,'info')
+  const [hrbpFormation, setHrbpFormation] = useState({})
   const [hrbpSelectedIds, setHrbpSelectedIds] = useState([])
   const [hroSelectedIds, setHroSelectedIds] = useState([])
   const [hrbpGroupValues, setHrbpGroupValues] = useState({})
@@ -896,11 +897,13 @@ function Collaborateurs({
               matricule: row.matricule,
               matricule_groupe: normalizeMatricule(row.matriculeGroupe) || null,
               date_embauche: row.dateEmbauche || null,
+              formation_necessaire: Boolean(hrbpFormation[row.collaborator?.id]),
             }))
           : selectedHrbpCollaborators.map((collaborator) => ({
               matricule: collaborator.matricule_cnto,
               matricule_groupe: normalizeMatricule(hrbpGroupValues[collaborator.id]) || null,
               date_embauche: hrbpHireDateValues[collaborator.id] || collaborator.date_embauche || null,
+              formation_necessaire: Boolean(hrbpFormation[collaborator.id]),
             }))
         if (!assignments.length) {
           throw new Error('Sélectionnez au moins un collaborateur ou importez un fichier Excel.')
@@ -1008,6 +1011,7 @@ function Collaborateurs({
           setHrbpFprId('')
           setHrbpGroupValues({})
           setHrbpHireDateValues({})
+          setHrbpFormation({})
         } else if (activeSection === 'hro') {
           setHroImportRows([])
           setHroMode('manuel')
@@ -1312,6 +1316,7 @@ function Collaborateurs({
                         }}
                       />
                     </label>
+                    <label className="collaborator-bulk-check"><input type="checkbox" checked={Boolean(hrbpFormation[item.id])} onChange={event=>{const checked=event.target.checked;setHrbpFormation(current=>({...current,[item.id]:checked}));if(checked)setHrbpSelectedIds(current=>current.includes(item.id)?current:[...current,item.id])}}/><span>Formation nécessaire</span></label>
                   </div>
                 ))}
               </div>
@@ -1332,13 +1337,13 @@ function Collaborateurs({
               {hrbpImportRows.length > 0 && (
                 <div className="collaborators-table-wrap">
                   <table className="collaborators-table">
-                    <thead><tr><th>Ligne</th><th>Matricule</th><th>Collaborateur détecté</th><th>Matricule groupe</th><th>Date d'embauche</th><th>Résultat</th></tr></thead>
+                    <thead><tr><th>Ligne</th><th>Matricule</th><th>Collaborateur détecté</th><th>Matricule groupe</th><th>Date d'embauche</th><th>Formation nécessaire</th><th>Résultat</th></tr></thead>
                     <tbody>{hrbpImportRows.map((row) => (
                       <tr key={`${row.rowNumber}-${row.matricule}`}>
                         <td>{row.rowNumber}</td><td>{row.matricule || '—'}</td>
                         <td>{row.collaborator ? fullName(row.collaborator) : '—'}</td>
                         <td>{row.matriculeGroupe || '—'}</td>
-                        <td>{row.dateEmbauche || '—'}</td>
+                        <td>{row.dateEmbauche || '—'}</td><td><input aria-label="Formation nécessaire" type="checkbox" disabled={!row.collaborator} checked={Boolean(hrbpFormation[row.collaborator?.id])} onChange={event=>{const checked=event.target.checked;setHrbpFormation(current=>({...current,[row.collaborator.id]:checked}))}}/></td>
                         <td className={row.errors.length ? 'import-row-error' : 'import-row-success'}>
                           {row.errors.join(' ') || 'Prêt'}
                         </td>
