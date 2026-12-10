@@ -70,9 +70,9 @@ button,input,select,textarea{font-family:var(--font-body)!important}
  #root>.app-shell{height:calc(100svh / .75);min-height:0!important;overflow:hidden!important;align-items:flex-start}
  #root>.app-shell>main{height:100%;overflow-y:auto;overflow-x:hidden;box-sizing:border-box}
  #root>.app-shell>.sidebar{flex-shrink:0}
- .app-shell>main>:is(header,.workspace-page-heading),.app-shell .recruitment-page-header{position:sticky;top:0;z-index:8;background:var(--bg);padding-block:12px;margin-top:0}
- .app-shell>main>:is(.outils-it-tabs,.workspace-section-nav),.app-shell .recruitment-view-nav{position:sticky;top:100px;z-index:7;background:var(--bg);padding-block:8px}
- .app-shell .test-outil-toolbar{position:sticky;top:100px;z-index:7}
+ .app-shell>main>:is(header,.workspace-page-heading),.app-shell .recruitment-page-header{position:relative;top:auto;z-index:auto;background:var(--bg);padding-block:12px;margin-top:0}
+ .app-shell>main>:is(.outils-it-tabs,.workspace-section-nav),.app-shell .recruitment-view-nav{position:relative;top:auto;z-index:auto;background:var(--bg);padding-block:8px}
+ .app-shell .test-outil-toolbar{position:relative;top:auto;z-index:auto}
 }
 
 /* Identification: completion state takes precedence over selection. */
@@ -112,7 +112,7 @@ button,input,select,textarea{font-family:var(--font-body)!important}
  #root>.app-shell{width:100%!important;box-sizing:border-box}
  #root>.app-shell>.sidebar{margin:20px var(--workspace-gap) 20px var(--workspace-gutter)}
  #root>.app-shell>main{container-type:inline-size}
- .app-shell .workspace-sticky-header{position:sticky;top:0;z-index:9}
+ .app-shell .workspace-sticky-header{position:relative;top:auto;z-index:auto}
  .app-shell .workspace-sticky-header :is(.recruitment-page-header,.recruitment-view-nav,.workspace-section-nav){position:static}
 }
 @container(max-width:850px){
@@ -137,7 +137,7 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 /* Standalone collaborator is a section, not a main element. */
 @media(min-width:800px){
  #root>.app-shell>.standalone-collaborators{flex:1 1 0;min-width:0;min-height:0!important;height:100%;max-height:100%;box-sizing:border-box;overflow-y:auto!important;overflow-x:hidden;padding-bottom:100px;scrollbar-width:thin;scrollbar-color:#a9b8c9 transparent;overscroll-behavior-y:contain}
- #root>.app-shell>.standalone-collaborators .collaborator-sticky-header{position:sticky;top:0;z-index:9;background:var(--bg)}
+ #root>.app-shell>.standalone-collaborators .collaborator-sticky-header{position:relative;top:auto;z-index:auto;background:var(--bg)}
  #root>.app-shell>.standalone-collaborators .collaborator-sticky-header .workspace-section-nav{position:static}
  html.welcome-profile-open #root>.app-shell>.standalone-collaborators{overflow:hidden!important}
 }
@@ -156,3 +156,10 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 .app-shell .it-charts .it-pie{width:clamp(100px,10vw,160px)}
 @media(max-width:1100px){.app-shell .it-charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:850px){.app-shell .it-charts{grid-template-columns:minmax(0,1fr)}}
+
+/* Workspace headers scroll with their content; sidebar and dialogs remain independent. */
+#root>.app-shell :is(.workspace-sticky-header,.collaborator-sticky-header,.workspace-page-heading,.recruitment-page-header,.recruitment-view-nav,.workspace-section-nav,.outils-it-tabs,.test-outil-toolbar),#root>.app-shell>main>header{position:relative!important;top:auto!important;z-index:auto!important}
+/* Larger signing preview, including the bottom signature block. */
+.fpr-signing-workspace .fpr-signing-preview{min-width:0;max-height:none!important;overflow:visible!important;align-self:start}
+.fpr-signing-workspace .fpr-signing-pdf-frame{display:block;width:100%;height:max(850px,105vh)!important;min-height:850px!important;max-height:none!important;border:0}
+.fpr-signing-workspace{align-items:start;max-height:none!important}
