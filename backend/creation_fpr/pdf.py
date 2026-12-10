@@ -384,11 +384,16 @@ def build_creation_fpr_pdf(fpr: dict[str, object]) -> bytes:
         c.setFont("Helvetica-Bold" if bold else "Helvetica", size)
         c.drawString(x, y, text)
 
-    def value(text: str, x: float, y: float, size: float = 10.5) -> None:
+    def value(text: str, x: float, y: float, size: float = 10.5, width: float | None = None) -> None:
         if not text:
             return
         c.setFillColor(INK_FILLED)
-        c.setFont("Helvetica-Oblique", size)
+        font = "Helvetica"
+        available = width if width is not None else PAGE_WIDTH - x - 40
+        measured = c.stringWidth(text, font, size)
+        if measured > available and measured > 0:
+            size = size * available / measured
+        c.setFont(font, size)
         c.drawString(x, y, text)
 
     def checkbox(x: float, y: float, checked: bool, size: float = 11.5) -> None:
@@ -489,21 +494,21 @@ def build_creation_fpr_pdf(fpr: dict[str, object]) -> bytes:
 
     # --- Direction / Pôle
     label("Direction :", x1(87), y1(316))
-    value(_text(fpr, "direction"), x1(210), y1(312))
+    value(_text(fpr, "direction"), x1(210), y1(316), 10, x1(515-210)-4)
     label("Pôle :", x1(526), y1(314))
-    value(_text(fpr, "pole"), x1(608), y1(310))
+    value(_text(fpr, "pole"), x1(608), y1(314), 10, x1(1190-608)-4)
 
     # --- Titre / Supérieur
     label("Titre du poste* :", x1(87), y1(355))
-    value(_text(fpr, "fonction"), x1(270), y1(352))
+    value(_text(fpr, "fonction"), x1(270), y1(355), 10, x1(515-270)-4)
     label("Supérieure hiérarchique :", x1(522), y1(352))
-    value(_text(fpr, "superieur_hierarchique"), x1(800), y1(348))
+    value(_text(fpr, "superieur_hierarchique"), x1(800), y1(352), 10, x1(1190-800)-4)
 
     # --- Lieu / subordonnés
     label("Lieu de travail :", x1(87), y1(405))
-    value(_text(fpr, "lieu_travail"), x1(270), y1(402))
+    value(_text(fpr, "lieu_travail"), x1(270), y1(405), 10, x1(515-270)-4)
     label("Nombre de subordonnées :", x1(527), y1(402))
-    value(_text(fpr, "nombre_subordonnes"), x1(818), y1(398))
+    value(_text(fpr, "nombre_subordonnes"), x1(818), y1(402), 10, x1(1190-818)-4)
 
     # --- Date
     label("Date de la demande :", x1(87), y1(455))
@@ -543,10 +548,10 @@ def build_creation_fpr_pdf(fpr: dict[str, object]) -> bytes:
     justification = _text(fpr, "raison_recrutement")
     if justification:
         c.setFillColor(INK_FILLED)
-        c.setFont("Helvetica-Oblique", 10)
-        lines = simpleSplit(justification, "Helvetica-Oblique", 10, x1(1190) - x1(398))
+        c.setFont("Helvetica", 9)
+        lines = simpleSplit(justification, "Helvetica", 9, x1(1190) - x1(398))
         for i, line in enumerate(lines[:2]):
-            c.drawString(x1(398), y1(862) - i * 12, line)
+            c.drawString(x1(398), y1(860) - i * 10, line)
 
     # --- Tableau résultats / risques
     t_left, t_c1, t_c2, t_right = x1(77), x1(370), x1(827), RIGHT1
@@ -717,9 +722,8 @@ def build_creation_fpr_pdf(fpr: dict[str, object]) -> bytes:
             float(fpr.get(f"{signature_layout_prefix}_offset_y") or 0.0),
         )
         c.setFillColor(BLACK)
-        c.setFont("Helvetica", 6.5)
-        c.drawString(left + 5, y2(bottom - 10), f"Date : {_text(fpr, date_key) or '—'}")
-        c.drawString(left + 5, y2(bottom - 20), f"Nom : {_text(fpr, name_key) or '—'}")
+        value(f"Date : {_text(fpr, date_key) or '—'}", left + 7, y2(bottom - 10), 8, right-left-14)
+        value(f"Nom : {_text(fpr, name_key) or '—'}", left + 7, y2(bottom - 24), 8, right-left-14)
 
     date_label = "Date de réception HRBP/TM :"
     date_label_x = x2(53)
