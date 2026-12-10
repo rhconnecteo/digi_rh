@@ -195,7 +195,7 @@ function FprSignatureWorkflow({ fpr, user, onSaved, onClose }) {
               {previewUrl ? (
                 <iframe
                   className="fpr-signing-pdf-frame"
-                  src={`${previewUrl}#page=2&pagemode=none`}
+                  src={`${previewUrl}#page=2&view=Fit&pagemode=none`}
                   title={`Aperçu PDF de la FPR ${fpr.nom_fpr}`}
                 />
               ) : (
