@@ -36,6 +36,8 @@ def ensure_schema():
             UNIQUE (matricule, fpr)
         )
         """)
+        db.execute("ALTER TABLE public.suivi_pe_pp DROP CONSTRAINT IF EXISTS suivi_pe_pp_type_periode_check")
+        db.execute("ALTER TABLE public.suivi_pe_pp ADD CONSTRAINT suivi_pe_pp_type_periode_check CHECK (type_periode IN ('PE','PP','CDD'))")
         db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS echeance_initiale date")
         db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS duree_initiale text")
         db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS duree_renouvellement text")
@@ -53,6 +55,8 @@ def ensure_schema():
         )
         """)
 
+        db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,renouvelable)
+        SELECT nouveau_matricule,fpr,motif,'CDD',date_effet,date_fin_contrat,date_fin_contrat,true FROM public.mouvements_internes WHERE motif='CDD-sation' AND date_fin_contrat IS NOT NULL ON CONFLICT (matricule,fpr) DO NOTHING""")
         db.execute("""UPDATE public.suivi_pe_pp p SET echeance_initiale=COALESCE(
             (SELECT h.ancienne_fin FROM public.historique_pe_pp h WHERE h.suivi_id=p.id ORDER BY h.id LIMIT 1),p.date_fin)
             WHERE p.echeance_initiale IS NULL""")
@@ -112,17 +116,17 @@ def periodes(user=Depends(rh_only)):
             WHERE upper(trim(ic.statut))='CDI' AND NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL
               AND ({ELIGIBLE_FPR})
             UNION ALL
-            SELECT p.id,m.nouveau_matricule,m.fpr,m.nom_prenoms,m.nouvelle_fonction,m.nouveau_statut,m.motif,CASE WHEN m.motif='Nomination au poste' THEN 'PP' ELSE 'PE' END,COALESCE(p.date_debut,m.date_effet),
+            SELECT p.id,m.nouveau_matricule,m.fpr,m.nom_prenoms,m.nouvelle_fonction,m.nouveau_statut,m.motif,CASE WHEN m.motif='CDD-sation' THEN 'CDD' WHEN m.motif='Nomination au poste' THEN 'PP' ELSE 'PE' END,COALESCE(p.date_debut,m.date_effet),
               EXISTS (SELECT 1 FROM public.historique_pe_pp h WHERE h.suivi_id=p.id AND h.decision='Renouvellement') OR COALESCE(p.date_fin>p.echeance_initiale,false),
               p.date_fin,p.echeance_initiale,p.duree_initiale,p.duree_renouvellement,p.renouvelable,
               CASE WHEN p.date_fin>p.echeance_initiale THEN p.date_fin END,COALESCE(p.decision,'À renseigner'),p.commentaire
             FROM public.mouvements_internes m LEFT JOIN public.suivi_pe_pp p ON m.nouveau_matricule=p.matricule AND m.fpr=p.fpr
-            WHERE upper(trim(m.nouveau_statut))='CDI' AND NOT EXISTS (SELECT 1 FROM identification_collaborateur ic WHERE ic.matricule_cnto=m.nouveau_matricule AND ic.nom_fpr=m.fpr AND upper(trim(ic.statut))='CDI')
+            WHERE (upper(trim(m.nouveau_statut))='CDI' OR m.motif='CDD-sation') AND NOT EXISTS (SELECT 1 FROM identification_collaborateur ic WHERE ic.matricule_cnto=m.nouveau_matricule AND ic.nom_fpr=m.fpr AND upper(trim(ic.statut))='CDI')
             ORDER BY date_fin NULLS FIRST, nom_prenoms
         """).fetchall()
 
 class Decision(BaseModel):
-    decision: Literal["Renouvellement","En cours","Fin PE","Fin PP","Validée","Abandon de poste"]
+    decision: Literal["Renouvellement","En cours","Fin PE","Fin PP","Fin CDD","Validée","Abandon de poste"]
     duree: Literal["45j","2m","3m","6m","1a"] | None = None
     commentaire: str = ""
     renouvelable: bool | None = None
@@ -137,19 +141,21 @@ def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
             raise HTTPException(409,"Période déjà clôturée.")
         fin = row["date_fin"]
         if payload.decision == "Renouvellement":
-            if (row["echeance_initiale"] and row["date_fin"] > row["echeance_initiale"]) or db.execute("SELECT 1 FROM public.historique_pe_pp WHERE suivi_id=%s AND decision=%s",(identifiant,"Renouvellement")).fetchone():
+            if row["type_periode"] != "CDD" and ((row["echeance_initiale"] and row["date_fin"] > row["echeance_initiale"]) or db.execute("SELECT 1 FROM public.historique_pe_pp WHERE suivi_id=%s AND decision=%s",(identifiant,"Renouvellement")).fetchone()):
                 raise HTTPException(409,"Un seul renouvellement est autorisé.")
             if payload.renouvelable is not True:
                 raise HTTPException(422,"Indiquer que la période est renouvelable.")
             if not payload.duree:
                 raise HTTPException(422,"Durée obligatoire.")
             fin = fin_periode(fin + timedelta(days=1), payload.duree)
-        if payload.decision in ("Fin PE","Fin PP") and payload.decision != "Fin "+row["type_periode"]:
+        if payload.decision in ("Fin PE","Fin PP","Fin CDD") and payload.decision != "Fin "+row["type_periode"]:
             raise HTTPException(422,"Type de période incorrect.")
         db.execute("""INSERT INTO public.historique_pe_pp
             (suivi_id,ancienne_fin,nouvelle_fin,decision,commentaire,auteur)
             VALUES (%s,%s,%s,%s,%s,%s)""",
             (identifiant,row["date_fin"],fin,payload.decision,payload.commentaire,str(user.get("id",""))))
+        if row["type_periode"]=="CDD" and payload.decision=="Renouvellement":
+            db.execute("UPDATE public.mouvements_internes SET date_fin_contrat=%s WHERE fpr=%s AND nouveau_matricule=%s",(fin,row["fpr"],row["matricule"]))
         return db.execute("""UPDATE public.suivi_pe_pp SET date_fin=%s,decision=%s,commentaire=%s,
             renouvelable=COALESCE(%s,renouvelable),
             duree_renouvellement=COALESCE(%s,duree_renouvellement)
@@ -331,4 +337,7 @@ def appliquer_mouvement(payload:MouvementCreate,user=Depends(rh_only)):
         if (statut or "").upper()=="CDI" and payload.duree:
             fin=fin_periode(payload.date_effet,payload.duree)
             db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,duree_initiale) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",(mat,ref,motif,"PP" if motif=="Nomination au poste" else "PE",payload.date_effet,fin,fin,payload.duree))
+        if motif=="CDD-sation":
+            db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,renouvelable)
+            VALUES (%s,%s,%s,'CDD',%s,%s,%s,true)""",(mat,ref,motif,payload.date_effet,payload.date_fin_contrat,payload.date_fin_contrat))
         return row
