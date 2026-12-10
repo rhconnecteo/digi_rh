@@ -1,3 +1,4 @@
+import PdfPages from './PdfPages'
 import { useEffect, useState } from 'react'
 import './ListeFpr.css'
 import FprSignatureWorkflow from './FprSignatureWorkflow'
@@ -372,8 +373,7 @@ function ListeFpr({
               </button>
             </div>
           </div>
-          <iframe
-            className="fpr-list-pdf-frame"
+          <PdfPages
             src={`/api/creation-fpr/${selectedPdf.id}/pdf?disposition=inline#view=Fit&page=1`}
             title={`Aperçu PDF de la FPR ${selectedPdf.nom_fpr}`}
           />
