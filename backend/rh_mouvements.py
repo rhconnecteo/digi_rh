@@ -21,6 +21,7 @@ def connect():
 
 def ensure_schema():
     with connect() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS public.visites_embauche (collaborateur_id bigint PRIMARY KEY REFERENCES public.collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
         db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id bigint NOT NULL REFERENCES public.collaborateur(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
         db.execute("""
@@ -342,3 +343,32 @@ def appliquer_mouvement(payload:MouvementCreate,user=Depends(rh_only)):
             db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,renouvelable)
             VALUES (%s,%s,%s,'CDD',%s,%s,%s,true)""",(mat,ref,motif,payload.date_effet,payload.date_fin_contrat,payload.date_fin_contrat))
         return row
+
+def hse_only(user=Depends(get_current_user)):
+    if user.get("role") not in ("hse","admin"):
+        raise HTTPException(403,"Accès HSE réservé.")
+    return user
+
+@router.get("/sante/visites")
+def visites_embauche(user=Depends(hse_only)):
+    with connect() as db:
+        return db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut,v.date_visite,v.resultat
+        FROM public.collaborateur c LEFT JOIN public.visites_embauche v ON v.collaborateur_id=c.id
+        WHERE c.date_depart IS NULL AND c.date_embauche IS NOT NULL ORDER BY c.date_embauche DESC,c.nom_prenoms""").fetchall()
+
+class VisiteEmbauche(BaseModel):
+    effectuee: bool
+    resultat: Literal["Apte","Inapte"] | None = None
+
+@router.put("/sante/visites/{identifiant}")
+def enregistrer_visite(identifiant:int,payload:VisiteEmbauche,user=Depends(hse_only)):
+    with connect() as db:
+        if not db.execute("SELECT 1 FROM public.collaborateur WHERE id=%s AND date_depart IS NULL",(identifiant,)).fetchone():
+            raise HTTPException(404,"Collaborateur actif introuvable.")
+        if not payload.effectuee:
+            db.execute("DELETE FROM public.visites_embauche WHERE collaborateur_id=%s",(identifiant,))
+            return {"date_visite":None,"resultat":None}
+        return db.execute("""INSERT INTO public.visites_embauche (collaborateur_id,date_visite,resultat,auteur)
+        VALUES (%s,(now() AT TIME ZONE 'Indian/Antananarivo')::date,%s,%s)
+        ON CONFLICT (collaborateur_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur
+        RETURNING date_visite,resultat""",(identifiant,payload.resultat,str(user["id"]))).fetchone()
