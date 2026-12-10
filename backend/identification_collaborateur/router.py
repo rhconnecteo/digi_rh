@@ -612,11 +612,12 @@ def update_rattachements_batch(
                         SET nom_fpr = %s,
                             matricule_groupe = COALESCE(%s, matricule_groupe),
                             date_embauche = %s,
+                            formation_necessaire = %s,
                             updated_at = NOW()
                         WHERE id = %s
                         RETURNING {SELECT_COLUMNS}
                         """,
-                        (nom_fpr, item.matricule_groupe, item.date_embauche, collaborator["id"]),
+                        (nom_fpr, item.matricule_groupe, item.date_embauche, item.formation_necessaire, collaborator["id"]),
                     ).fetchone()
                     updated_rows.append(updated)
     except HTTPException:
@@ -789,6 +790,7 @@ def update_rattachement(
                     SET nom_fpr = %s,
                         matricule_groupe = %s,
                         date_embauche = %s,
+                        formation_necessaire = %s,
                         updated_at = NOW()
                     WHERE id = %s
                     RETURNING {SELECT_COLUMNS}
@@ -797,6 +799,7 @@ def update_rattachement(
                         resolved_fpr_name,
                         payload.matricule_groupe,
                         payload.date_embauche,
+                        payload.formation_necessaire,
                         collaborateur_id,
                     ),
                 ).fetchone()
