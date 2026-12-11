@@ -10,6 +10,42 @@ function formatDate(value) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('fr-FR')
 }
 
+
+function CorrectionFpr({fpr,onSaved,onClose}) {
+  const fields = [
+    ['date_demande','Date de demande','date'], ['fonction','Fonction'], ['direction','Direction'], ['pole','Pôle'], ['niveau','Niveau'],
+    ['superieur_hierarchique','Supérieur hiérarchique'], ['lieu_travail','Lieu de travail'], ['nb_subordonnes','Nombre de subordonnés','number'],
+    ['type_de_recrutement','Motif du recrutement'], ['motif_demande','Motif de la demande'], ['nombre_a_recruter','Nombre à recruter','number'],
+    ['effectif_actuel_poste','Effectif actuel','number'], ['type_contrat','Type de contrat'], ['statut','Statut du contrat'],
+    ['duree_contrat','Durée du contrat'], ['date_embauche',"Date d'intégration souhaitée",'date'], ['raison_recrutement','Justification']
+  ]
+  const [form,setForm] = useState(()=>Object.fromEntries(fields.map(([key])=>[key,fpr[key]??''])))
+  const [options,setOptions] = useState([])
+  const [error,setError] = useState('')
+  const [busy,setBusy] = useState(false)
+  useEffect(()=>{fetch('/api/creation-fpr/fonctions').then(r=>{if(!r.ok)throw Error('Catalogue indisponible');return r.json()}).then(setOptions).catch(e=>setError(e.message))},[])
+  async function save(event) {
+    event.preventDefault();setBusy(true);setError('')
+    try {
+      const payload=Object.fromEntries(fields.map(([key,,type])=>[key,form[key]===''?null:type==='number'?Number(form[key]):form[key]]))
+      const response=await fetch('/api/creation-fpr/'+fpr.id+'/correction',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      const data=await response.json()
+      if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail))
+      onSaved(data)
+    }catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  return <section className="fpr-list-section"><h2>Modifier — {fpr.nom_fpr}</h2><p role="status">Motif du refus : {fpr.motif_refus || 'Non renseigné'}</p>
+    <form onSubmit={save}><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:16}}>
+    {fields.map(([key,label,type])=><label className="form-field" key={key}><span>{label}</span>
+    {key==='fonction'?<select value={JSON.stringify([form.fonction,form.direction,form.pole,form.niveau])} onChange={e=>{const [fonction,direction,pole,niveau]=JSON.parse(e.target.value);setForm(v=>({...v,fonction,direction,pole,niveau}))}}>
+    <option value={JSON.stringify([form.fonction,form.direction,form.pole,form.niveau])}>{form.fonction} — {form.pole}</option>
+    {options.map((o,i)=><option key={i} value={JSON.stringify([o.fonction,o.direction,o.pole,o.niveau])}>{o.fonction} — {o.pole} — {o.direction}</option>)}</select>
+    :key==='raison_recrutement'?<textarea value={form[key]} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/>
+    :['type_de_recrutement','type_contrat','statut'].includes(key)?<select value={form[key]} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}><option value="">Sélectionner</option>{[...new Set([form[key],...(key==='type_de_recrutement'?['Nouveau poste','Rajout','Remplacement']:key==='type_contrat'?['Local','Expat']:['CDI','CDD','Intérimaire','Stagiaire'])])].filter(Boolean).map(o=><option key={o}>{o}</option>)}</select>
+    :<input type={type||'text'} value={form[key]} readOnly={['direction','pole','niveau'].includes(key)} min={type==='number'?0:undefined} required={['date_demande','date_embauche','nombre_a_recruter'].includes(key)} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/>}</label>)}
+    </div>{error&&<p role="alert">{error}</p>}<div className="fpr-document-actions"><button type="button" onClick={onClose} disabled={busy}>Annuler</button><button type="submit" className="fpr-document-preview-button" disabled={busy}>{busy?'Enregistrement…':'Soumettre à nouveau aux RH'}</button></div></form></section>
+}
+
 function ListeFpr({
   fprs,
   user,
@@ -21,6 +57,7 @@ function ListeFpr({
   openPendingTaskRequest,
 }) {
   const [search, setSearch] = useState('')
+  const [correction,setCorrection] = useState(null)
   const [selectedPdfId, setSelectedPdfId] = useState('')
   const [signatureFpr, setSignatureFpr] = useState(null)
   const [preparationFpr, setPreparationFpr] = useState(null)
@@ -151,6 +188,8 @@ function ListeFpr({
     }
   }
 
+  if (correction) return <CorrectionFpr fpr={correction} onClose={()=>setCorrection(null)} onSaved={data=>{onFprUpdated(data);setCorrection(null);onRefresh()}} />
+
   if (signatureFpr) {
     return (
       <FprSignatureWorkflow
@@ -222,6 +261,7 @@ function ListeFpr({
                 const canPrepare = canCurrentUserPrepare(fpr) && !fpr.preparation_rh_complete
                 const canSign = canCurrentUserSign(fpr)
                 const refused = fpr.statut_fpr === 'Refusée' || signatureSteps.some(step => step.signatures.some(s => fpr[s.statusName] === 'Non accordé'))
+                const canCorrect = refused && (user.role === 'admin' || (user.role === 'demandeur' && fpr.compte_demandeur_id != null && String(fpr.compte_demandeur_id) === String(user.id)))
                 return (
                 <tr key={fpr.id}>
                   <td>
@@ -297,7 +337,7 @@ function ListeFpr({
                             En attente de la prochaine validation
                           </span>
                         ))}
-                      <button
+                      {canCorrect ? <button type="button" className="fpr-document-preview-button" onClick={()=>setCorrection(fpr)}>Modifier</button> : <button
                         className="fpr-document-preview-button"
                         type="button"
                         aria-pressed={selectedPdfId === fpr.id}
@@ -306,8 +346,8 @@ function ListeFpr({
                         }
                       >
                         {selectedPdfId === fpr.id ? 'Masquer' : 'Aperçu PDF'}
-                      </button>
-                      {fpr.signatures_complete && (
+                      </button>}
+                      {!refused && fpr.signatures_complete && (
                         <a
                           className="fpr-document-download-button"
                           href={`/api/creation-fpr/${fpr.id}/pdf`}
