@@ -614,7 +614,7 @@ def create_creation_fpr(
     database_url = psycopg_connection_url(database_url)
 
     try:
-        date_embauche = calculate_hiring_date(payload.date_demande, payload.duree)
+        date_embauche = payload.date_embauche if payload.date_embauche is not None else calculate_hiring_date(payload.date_demande, payload.duree)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
