@@ -12,11 +12,12 @@ function todayAsLocalDate() {
 
 function FprSignatureWorkflow({ fpr, user, onSaved, onClose }) {
   const signatureSteps = getSignatureSteps(fpr)
-  const nextStepIndex = signatureSteps.findIndex((step) => !getStepSignature(step, fpr))
+  const nextStepIndex = fpr.statut_fpr === 'Refusée' || signatureSteps.some(step => step.signatures.some(s => fpr[s.statusName] === 'Non accordé')) ? -1 : signatureSteps.findIndex((step) => !getStepSignature(step, fpr))
   const nextStep = signatureSteps[nextStepIndex]
   const nextSignature = nextStep?.signatures.find((signatureStep) => signatureStep.role === user.role)
   const [signature, setSignature] = useState(user.signature || '')
   const [decision, setDecision] = useState('')
+  const [motifRefus, setMotifRefus] = useState('')
   const [dateSignature, setDateSignature] = useState(todayAsLocalDate)
   const [dateReception, setDateReception] = useState(fpr.date_reception_hrbp || todayAsLocalDate())
   const [signatureScale, setSignatureScale] = useState(0.65)
@@ -108,6 +109,7 @@ function FprSignatureWorkflow({ fpr, user, onSaved, onClose }) {
 
   async function saveSignature() {
     if (!nextStep || !nextSignature) return
+    if (decision === 'Non accordé' && !motifRefus.trim()) { setError('Le motif de refus est obligatoire.'); return }
     if (!signature || !decision || !dateSignature) {
       setError('La décision, la date et la signature PNG sont obligatoires.')
       return
@@ -134,6 +136,7 @@ function FprSignatureWorkflow({ fpr, user, onSaved, onClose }) {
             signature_offset_x: signatureOffsetX,
             signature_offset_y: signatureOffsetY,
             statut_validation: decision,
+            motif_refus: decision === 'Non accordé' ? motifRefus.trim() : null,
             date_signature: dateSignature,
             ...(nextSignature.role === 'rh' ? { date_reception_hrbp: dateReception } : {}),
           }),
@@ -229,6 +232,7 @@ function FprSignatureWorkflow({ fpr, user, onSaved, onClose }) {
                   <option value="Non accordé">Non accordé</option>
                 </select>
               </label>
+              {decision === "Non accordé" && <label className="form-field"><span>Motif de refus *</span><textarea value={motifRefus} onChange={event => setMotifRefus(event.target.value)} required maxLength={4000} rows={4} /></label>}
               <label className="form-field">
                 <span>Date de signature <span className="required-mark">*</span></span>
                 <input
