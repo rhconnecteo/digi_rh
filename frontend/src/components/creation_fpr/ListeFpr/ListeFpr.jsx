@@ -88,6 +88,7 @@ function ListeFpr({
   }, [openPendingTaskRequest])
 
   function canCurrentUserSign(fpr) {
+    if (fpr.statut_fpr === 'Refusée' || getSignatureSteps(fpr).some(step => step.signatures.some(s => fpr[s.statusName] === 'Non accordé'))) return false
     if (!fpr.preparation_rh_complete) return false
     const signatureSteps = getSignatureSteps(fpr)
     const nextStep = signatureSteps.find((step) => !isStepComplete(step, fpr))
@@ -220,11 +221,13 @@ function ListeFpr({
                 const nextStep = signatureSteps.find((step) => !isStepComplete(step, fpr))
                 const canPrepare = canCurrentUserPrepare(fpr) && !fpr.preparation_rh_complete
                 const canSign = canCurrentUserSign(fpr)
+                const refused = fpr.statut_fpr === 'Refusée' || signatureSteps.some(step => step.signatures.some(s => fpr[s.statusName] === 'Non accordé'))
                 return (
                 <tr key={fpr.id}>
                   <td>
                     <span className="fpr-name-cell">{fpr.nom_fpr}</span>
-                    <span className="fpr-status-cell">{fpr.statut_fpr || 'En cours'}</span>
+                    <span className="fpr-status-cell">{refused ? 'Refusée' : fpr.statut_fpr || 'En cours'}</span>
+                    {refused && <span className="fpr-secondary-cell">{fpr.motif_refus || 'En attente de correction'}</span>}
                   </td>
                   <td>{fpr.demandeur}</td>
                   <td>
@@ -235,8 +238,8 @@ function ListeFpr({
                   <td>{formatDate(fpr.date_embauche)}</td>
                   <td>{fpr.nombre_a_recruter ?? '—'}</td>
                   <td>
-                    <span>{signatureSteps.filter((step) => isStepComplete(step, fpr)).length}/{signatureSteps.length} validées</span>
-                    {!fpr.signatures_complete && (
+                    <span>{signatureSteps.filter(step => step.signatures.some(s => fpr[s.statusName] === 'Accordé')).length}/{signatureSteps.length} validées</span>
+                    {!refused && !fpr.signatures_complete && (
                       canPrepare ? (
                         <button
                           className="fpr-pending-action"
@@ -264,7 +267,7 @@ function ListeFpr({
                   </td>
                   <td>
                     <div className="fpr-document-actions">
-                      {!fpr.signatures_complete && (
+                      {!refused && !fpr.signatures_complete && (
                         canPrepare ? (
                           <button
                             className="fpr-document-preview-button"
