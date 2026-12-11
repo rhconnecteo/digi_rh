@@ -492,27 +492,27 @@ def build_creation_fpr_pdf(fpr: dict[str, object]) -> bytes:
     header(LEFT1, RIGHT1, y1(70), y1(186))
     section_bar(x1(74), RIGHT1, y1(198), 44 * S1, "RESERVE A LA DIRECTION REQUERANTE")
 
-    # --- Direction / Pôle
-    label("Direction :", x1(87), y1(316))
-    value(_text(fpr, "direction"), x1(210), y1(316), 10, x1(515-210)-4)
-    label("Pôle :", x1(526), y1(314))
-    value(_text(fpr, "pole"), x1(608), y1(314), 10, x1(1190-608)-4)
+    def field(text, key, x, y, value_x, right, size=9.5, bold=True):
+        label(text, x, y, size, bold)
+        font = "Helvetica-Bold" if bold else "Helvetica"
+        start = max(value_x, x + c.stringWidth(text, font, size) + 7)
+        value(_text(fpr, key), start, y, 10, max(1, right - start))
 
-    # --- Titre / Supérieur
-    label("Titre du poste* :", x1(87), y1(355))
-    value(_text(fpr, "fonction"), x1(270), y1(355), 10, x1(515-270)-4)
-    label("Supérieure hiérarchique :", x1(522), y1(352))
-    value(_text(fpr, "superieur_hierarchique"), x1(800), y1(352), 10, x1(1190-800)-4)
+    for title, key, row in (
+        ("Direction :", "direction", 316),
+        ("Titre du poste* :", "fonction", 355),
+        ("Lieu de travail :", "lieu_travail", 405),
+        ("Date de la demande :", "date_demande", 455),
+    ):
+        field(title, key, x1(87), y1(row), x1(325), x1(580))
+    for title, key, row in (
+        ("Pôle :", "pole", 316),
+        ("Supérieur hiérarchique :", "superieur_hierarchique", 355),
+        ("Nombre de subordonnés :", "nombre_subordonnes", 405),
+        ("Date d'intégration souhaitée :", "date_embauche", 455),
+    ):
+        field(title, key, x1(600), y1(row), x1(950), RIGHT1 - 8)
 
-    # --- Lieu / subordonnés
-    label("Lieu de travail :", x1(87), y1(405))
-    value(_text(fpr, "lieu_travail"), x1(270), y1(405), 10, x1(515-270)-4)
-    label("Nombre de subordonnées :", x1(527), y1(402))
-    value(_text(fpr, "nombre_subordonnes"), x1(818), y1(402), 10, x1(1190-818)-4)
-
-    # --- Date
-    label("Date de la demande :", x1(87), y1(455))
-    value(_text(fpr, "date_demande"), x1(345), y1(452), 11)
     # --- Motif
     label("Motif de la demande de recrutement :", x1(88), y1(480))
     motif = _text(fpr, "motif_demande")
@@ -609,24 +609,19 @@ def build_creation_fpr_pdf(fpr: dict[str, object]) -> bytes:
 
     # --- Section RH
     section_bar(x1(77), RIGHT1, y1(1285), 40 * S1, "RESERVE A LA DIRECTION DES RESSOURCES HUMAINES")
-    label("Effectif de la direction requérante actuelle :", x1(90), y1(1431), 10, bold=False)
-    label("Effectif dans le budget pour la période :", x1(90), y1(1457), 10, bold=False)
-    label("CDI :", x1(518), y1(1430), 10, bold=False)
-    value(_text(fpr, "rh_effectif_cdi"), x1(560), y1(1428), 11)
-    label("CDD :", x1(602), y1(1430), 10, bold=False)
-    value(_text(fpr, "rh_effectif_cdd"), x1(645), y1(1428), 11)
-    label("CDI :", x1(518), y1(1456), 10, bold=False)
-    value(_text(fpr, "rh_budget_cdi"), x1(560), y1(1454), 11)
-    label("CDD :", x1(602), y1(1456), 10, bold=False)
-    value(_text(fpr, "rh_budget_cdd"), x1(645), y1(1454), 11)
-    label("Intérimaire :", x1(845), y1(1430), 10, bold=False)
-    value(_text(fpr, "rh_effectif_interimaire"), x1(935), y1(1428), 11)
-    label("Stages :", x1(1000), y1(1430), 10, bold=False)
-    value(_text(fpr, "rh_effectif_stages"), x1(1055), y1(1428), 11)
-    label("Intérimaire :", x1(845), y1(1456), 10, bold=False)
-    value(_text(fpr, "rh_budget_interimaire"), x1(935), y1(1454), 11)
-    label("Stages :", x1(1000), y1(1456), 10, bold=False)
-    value(_text(fpr, "rh_budget_stages"), x1(1055), y1(1454), 11)
+    for title, prefix, row in (
+        ("Effectif de la direction requérante actuelle :", "rh_effectif_", 1431),
+        ("Effectif dans le budget pour la période :", "rh_budget_", 1457),
+    ):
+        label(title, x1(90), y1(row), 9, bold=False)
+        for caption, suffix, left, right in (
+            ("CDI :", "cdi", 500, 635),
+            ("CDD :", "cdd", 645, 780),
+            ("Intérimaire :", "interimaire", 790, 1000),
+            ("Stages :", "stages", 1010, 1190),
+        ):
+            field(caption, prefix + suffix, x1(left), y1(row),
+                  x1(left), x1(right) - 4, size=9, bold=False)
 
     label("Réception des éléments :", x1(90), y1(1520), 10, bold=False)
     fiche_poste = _is_true(fpr.get("fiche_poste_recue"))
