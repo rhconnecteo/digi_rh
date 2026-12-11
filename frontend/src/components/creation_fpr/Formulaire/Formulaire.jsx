@@ -597,6 +597,10 @@ function Formulaire({
               <span>Nombre de subordonnés</span>
               <input name="nb_subordonnes" type="number" min="0" step="1" value={form.nb_subordonnes} onChange={handleChange} />
             </label>
+            <label className="form-field">
+              <span>Date d'intégration souhaitée</span>
+              <input name="date_embauche" type="date" value={form.date_embauche} onChange={handleChange} required />
+            </label>
           </div>
         </fieldset>
 
@@ -643,10 +647,6 @@ function Formulaire({
                 placeholder="Ex. 6 mois"
                 required={contractDurationRequired}
               />
-            </label>
-            <label className="form-field form-field-wide">
-              <span>Date d'intégration souhaitée</span>
-              <input name="date_embauche" type="date" value={form.date_embauche} onChange={handleChange} required />
             </label>
             <label className="form-field form-field-wide">
               <span>Justification — {motifDemande.toLowerCase()}</span>
