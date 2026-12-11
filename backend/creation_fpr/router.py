@@ -51,6 +51,7 @@ _FPR_FIELDS = (
     "effectif_actuel_poste",
     "type_contrat",
     "statut",
+    "motif_refus",
     "duree",
     "duree_contrat",
     "date_embauche",
@@ -787,7 +788,7 @@ def update_creation_fpr_rh_preparation(
         )
     if updated_fpr.get('signatures_complete') and updated_fpr.get('statut_fpr') == 'Validée':
         background_tasks.add_task(notify_workflow, psycopg_connection_url(database_url), 'recruitment', updated_fpr['nom_fpr'])
-    else:
+    elif updated_fpr.get('statut_fpr') != 'Refusée':
         background_tasks.add_task(safely_notify, _notify_next_signature_stage, database_url, updated_fpr)
     return CreationFprResponse(**updated_fpr)
 
@@ -841,7 +842,8 @@ def update_creation_fpr_signature(
             existing_fpr = connection.execute(
                 f"""
                 SELECT {", ".join(signature_field for _, signature_field, _ in _SIGNATURES)},
-                    compte_demandeur_id, pole, preparation_rh_complete, validateur_final
+                    compte_demandeur_id, pole, preparation_rh_complete, validateur_final, statut_fpr,
+                    statut_validation_demandeur, statut_validation_finance, statut_validation_rh, statut_validation_dg, statut_validation_dirop
                 FROM creation_fpr
                 WHERE id = %s
                 FOR UPDATE
@@ -858,6 +860,8 @@ def update_creation_fpr_signature(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="La FPR demandée n'existe pas.",
                 )
+            if existing_fpr.get("statut_fpr") == "Refusée" or any(existing_fpr.get("statut_validation_" + role) == "Non accordé" for role in _SIGNATURE_FIELDS):
+                raise HTTPException(409, "Cette FPR est refusée. Les signatures sont bloquées.")
             if not existing_fpr["preparation_rh_complete"]:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
@@ -921,6 +925,9 @@ def update_creation_fpr_signature(
             if signature_role == "rh":
                 updates.append("date_reception_hrbp = %s")
                 values.append(payload.date_reception_hrbp)
+            if payload.statut_validation == "Non accordé":
+                updates.extend(["statut_fpr = %s", "motif_refus = %s"])
+                values.extend(["Refusée", payload.motif_refus])
             values.append(fpr_id)
             return_fields = ", ".join(_FPR_FIELDS)
             updated_fpr = connection.execute(
@@ -981,7 +988,7 @@ def update_creation_fpr_signature(
 
     if updated_fpr.get('signatures_complete') and updated_fpr.get('statut_fpr') == 'Validée':
         background_tasks.add_task(notify_workflow, psycopg_connection_url(database_url), 'recruitment', updated_fpr['nom_fpr'])
-    else:
+    elif updated_fpr.get('statut_fpr') != 'Refusée':
         background_tasks.add_task(safely_notify, _notify_next_signature_stage, database_url, updated_fpr)
     return CreationFprResponse(**updated_fpr)
 
@@ -1040,6 +1047,8 @@ def preview_creation_fpr_signature(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La FPR demandée n'existe pas.",
         )
+    if fpr.get("statut_fpr") == "Refusée" or any(fpr.get("statut_validation_" + role) == "Non accordé" for role in _SIGNATURE_FIELDS):
+        raise HTTPException(409, "Cette FPR est refusée. Les signatures sont bloquées.")
     if not fpr["preparation_rh_complete"]:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
