@@ -988,7 +988,9 @@ def update_creation_fpr_signature(
 
     if updated_fpr.get('signatures_complete') and updated_fpr.get('statut_fpr') == 'Validée':
         background_tasks.add_task(notify_workflow, psycopg_connection_url(database_url), 'recruitment', updated_fpr['nom_fpr'])
-    elif updated_fpr.get('statut_fpr') != 'Refusée':
+    elif updated_fpr.get('statut_fpr') == 'Refusée':
+        background_tasks.add_task(safely_notify, _notify_refusal, database_url, updated_fpr, signature_role)
+    else:
         background_tasks.add_task(safely_notify, _notify_next_signature_stage, database_url, updated_fpr)
     return CreationFprResponse(**updated_fpr)
 
@@ -1182,3 +1184,56 @@ def download_creation_fpr_pdf(
             "Content-Disposition": f'{disposition}; filename="{safe_name}.pdf"'
         },
     )
+
+@router.put("/{fpr_id}/correction", response_model=CreationFprResponse)
+def correct_refused_fpr(fpr_id: UUID, payload: CreationFprRequest, current_user: CurrentUser, background_tasks: BackgroundTasks):
+    database_url = psycopg_connection_url(os.environ["DATABASE_URL"])
+    with psycopg.connect(database_url, row_factory=dict_row) as connection:
+        old = connection.execute("SELECT * FROM creation_fpr WHERE id=%s FOR UPDATE", (fpr_id,)).fetchone()
+        if not old:
+            raise HTTPException(404, "FPR introuvable.")
+        if current_user["role"] != "admin" and (current_user["role"] != "demandeur" or old["compte_demandeur_id"] != current_user["id"]):
+            raise HTTPException(403, "Correction réservée au demandeur propriétaire.")
+        if old["statut_fpr"] != "Refusée" and not any(old.get("statut_validation_" + role) == "Non accordé" for role in _SIGNATURE_FIELDS):
+            raise HTTPException(409, "Seule une FPR refusée peut être corrigée.")
+        if not user_has_authorized_pole(current_user, payload.pole):
+            raise HTTPException(403, "Pôle non autorisé.")
+        if payload.type_de_recrutement not in ("Nouveau poste", "Rajout", "Remplacement"):
+            raise HTTPException(422, "Motif de recrutement invalide.")
+        if not connection.execute("SELECT 1 FROM fonction_fpr WHERE fonction=%s AND rattachement=%s AND pole=%s AND niveau=%s", (payload.fonction,payload.direction,payload.pole,payload.niveau)).fetchone():
+            raise HTTPException(422, "Fonction hors catalogue.")
+        connection.execute("""CREATE TABLE IF NOT EXISTS historique_refus_fpr (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            fpr_id uuid NOT NULL REFERENCES creation_fpr(id),
+            archive_le timestamptz NOT NULL DEFAULT now(),
+            version_refusee jsonb NOT NULL)""")
+        connection.execute("INSERT INTO historique_refus_fpr(fpr_id,version_refusee) SELECT id,to_jsonb(creation_fpr) FROM creation_fpr WHERE id=%s", (fpr_id,))
+        values = payload.model_dump(exclude={"nom_fpr"})
+        values["date_embauche"] = payload.date_embauche or calculate_hiring_date(payload.date_demande,payload.duree)
+        values.update(preparation_rh_complete=False, statut_fpr="En attente de préparation RH", motif_refus=None, date_reception_hrbp=None)
+        for role, fields in _SIGNATURE_FIELDS.items():
+            for field in fields:
+                if field != "compte_demandeur_id":
+                    values[field] = None
+            for field, default in zip(_SIGNATURE_LAYOUT_FIELDS[role], (0.65,0.0,0.0)):
+                values[field] = default
+        for role in ("responsable","direction"):
+            for field in (f"signature_{role}_base64",f"statut_validation_{role}",f"nom_{role}",f"date_signature_{role}"):
+                values[field] = None
+        updated = connection.execute(f"UPDATE creation_fpr SET {', '.join(field + '=%s' for field in values)}, updated_at=now() WHERE id=%s RETURNING id,{', '.join(_FPR_FIELDS)}, FALSE AS signatures_complete", (*values.values(),fpr_id)).fetchone()
+    background_tasks.add_task(safely_notify, _notify_rh_preparation, database_url, updated)
+    return CreationFprResponse(**updated)
+
+def _notify_refusal(database_url, fpr, role):
+    from creation_fpr.notifications import send_application_notification
+    with psycopg.connect(psycopg_connection_url(database_url), row_factory=dict_row) as connection:
+        row = connection.execute("SELECT * FROM creation_fpr WHERE id=%s", (fpr["id"],)).fetchone()
+        ids = {row.get("compte_demandeur_id")}
+        for stage in _signature_sequence_for_fpr(row)[:_SIGNATURE_ROLES_BY_STAGE[role]]:
+            for previous in stage:
+                ids.add(row.get(_SIGNATURE_FIELDS[previous][4]))
+        ids.discard(None)
+        recipients = connection.execute("SELECT DISTINCT email FROM utilisateurs WHERE id=ANY(%s) AND is_active AND email IS NOT NULL", (list(ids),)).fetchall()
+    if recipients:
+        send_application_notification([r["email"] for r in recipients], f"FPR {fpr['nom_fpr']} — refusée", f"Refus par {_SIGNATURE_ROLE_LABELS[role]}.\nMotif : {fpr.get('motif_refus') or 'Non renseigné'}\nLe demandeur doit corriger la FPR dans Welcome+.")
+
