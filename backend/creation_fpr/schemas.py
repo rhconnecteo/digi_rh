@@ -30,6 +30,7 @@ class CreationFprRequest(BaseModel):
     statut: str | None = None
     duree: int | None = Field(default=None, ge=0)
     duree_contrat: str | None = None
+    date_embauche: date | None = None
     raison_recrutement: str | None = None
 
     @field_validator("type_de_recrutement")
