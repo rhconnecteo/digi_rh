@@ -171,6 +171,7 @@ class CreationFprResponse(BaseModel):
     statut_fpr: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    motif_refus: str | None = None
     signatures_complete: bool = False
 
 
@@ -215,6 +216,7 @@ class SignatureUpdateRequest(BaseModel):
     signature_offset_x: float = Field(default=0.0, ge=-0.5, le=0.5)
     signature_offset_y: float = Field(default=0.0, ge=-0.5, le=0.5)
     statut_validation: str
+    motif_refus: str | None = Field(default=None, max_length=4000)
     date_signature: date
     date_reception_hrbp: date | None = None
 
@@ -232,6 +234,8 @@ class SignatureUpdateRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_signature_position(self) -> "SignatureUpdateRequest":
+        if self.statut_validation == "Non accordé" and not (self.motif_refus or "").strip():
+            raise ValueError("Le motif de refus est obligatoire.")
         _validate_signature_position(
             self.signature_scale,
             self.signature_offset_x,
