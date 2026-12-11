@@ -84,6 +84,7 @@ def ensure_schema():
         )
         """)
 
+        db.execute("ALTER TABLE public.suivi_formation ALTER COLUMN date_debut DROP NOT NULL, ALTER COLUMN date_fin DROP NOT NULL")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS formateur_id bigint")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS resultat_formateur text")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS commentaire_formateur text")
@@ -213,8 +214,6 @@ class FormationCreate(BaseModel):
     matricule: str = Field(min_length=1)
     fpr: str = Field(min_length=1)
     formateur_id: int
-    date_debut: date
-    date_fin: date
 
 class FormationDecision(BaseModel):
     decision: Literal["En cours","Formation non nécessaire","Fin de formation","Formation terminée","Validée","Non validée","Abandon de formation","Abandon de poste"]
@@ -234,7 +233,7 @@ def formation_options(user=Depends(rh_only)):
             "formateurs":db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall(),
             "collaborateurs":db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
             FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
-            WHERE ic.formation_necessaire IS TRUE AND NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
+            WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
             AND NOT EXISTS (SELECT 1 FROM public.suivi_formation sf WHERE sf.matricule=ic.matricule_cnto AND sf.fpr=ic.nom_fpr)
             ORDER BY nom_prenoms""").fetchall()
         }
@@ -251,18 +250,17 @@ def formations(user=Depends(formation_access)):
 
 @router.post("/formations",status_code=201)
 def create_formation(payload:FormationCreate,user=Depends(rh_only)):
-    if payload.date_fin < payload.date_debut:
-        raise HTTPException(422,"Dates incohérentes.")
     with connect() as db:
         trainer=db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE id=%s AND role='formateur' AND is_active AND registration_status='approved'",(payload.formateur_id,)).fetchone()
         if not trainer:
             raise HTTPException(422,"Formateur actif requis.")
         if not db.execute(f"""SELECT 1 FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
-        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ic.formation_necessaire IS TRUE AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone():
-            raise HTTPException(422,"Formation demandée par le HRBP et FPR validée requises.")
+        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone():
+            raise HTTPException(422,"Collaborateur identifié et FPR validée requis.")
+        db.execute("UPDATE identification_collaborateur SET formation_necessaire=true WHERE matricule_cnto=%s AND nom_fpr=%s",(payload.matricule,payload.fpr))
         row=db.execute("""INSERT INTO public.suivi_formation (matricule,fpr,formateur,formateur_id,date_debut,date_fin)
         VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
-        (payload.matricule,payload.fpr,trainer["nom_prenom"],trainer["id"],payload.date_debut,payload.date_fin)).fetchone()
+        (payload.matricule,payload.fpr,trainer["nom_prenom"],trainer["id"],None,None)).fetchone()
         if not row:
             raise HTTPException(409,"Formation déjà enregistrée.")
         return row
@@ -283,6 +281,8 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
                 WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,identifiant)).fetchone()
             debut=payload.date_debut or row["date_debut"]
             fin=payload.date_fin or row["date_fin"]
+            if not debut or not fin:
+                raise HTTPException(422,"Dates de formation requises.")
             if fin<debut:
                 raise HTTPException(422,"Dates incohérentes.")
             return db.execute("""UPDATE public.suivi_formation SET resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
