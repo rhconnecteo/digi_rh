@@ -481,6 +481,7 @@ function Collaborateurs({
         matricule: ['matricule', 'matricule cnto'],
         matriculeGroupe: ['matricule groupe', 'matricule_groupe'],
         dateEmbauche: ["date d'embauche", 'date embauche', 'date_embauche'],
+        formation: ['formation', 'formation necessaire', 'formation_necessaire'],
       })
       const matchedRows = matchExcelRows(rows, (row) => {
         const group = normalizeMatricule(row.matriculeGroupe)
@@ -494,7 +495,7 @@ function Collaborateurs({
         if (!isValidIsoDate(dateEmbauche)) {
           return { errors: ["Date d'embauche invalide (format JJ/MM/AAAA ou AAAA-MM-JJ)."] }
         }
-        return { dateEmbauche }
+        return { dateEmbauche, formationNecessaire: String(row.formation ?? "").trim().toLowerCase() === "x" }
       }).map((row) => (
         row.collaborator &&
         !hrbpEligibleCollaborators.some((item) => item.id === row.collaborator.id)
@@ -502,6 +503,7 @@ function Collaborateurs({
           : row
       ))
       setHrbpImportRows(matchedRows)
+      setHrbpFormation(Object.fromEntries(matchedRows.filter(row=>row.collaborator).map(row=>[row.collaborator.id,row.formationNecessaire === true])))
       setHrbpMode('excel')
       setHrbpSelectedIds(matchedRows
         .filter((row) => row.collaborator && hrbpEligibleCollaborators.some((item) => item.id === row.collaborator.id) && !row.errors.length)
@@ -678,7 +680,7 @@ function Collaborateurs({
 
   async function downloadTemplate(type) {
     const headers = type === 'hrbp'
-      ? ['matricule', 'matricule groupe', "date d'embauche"]
+      ? ['matricule', 'matricule groupe', "date d'embauche", 'formation']
       : ['matricule', 'login', 'mail yas', 'mail cnto']
     const blob = new Blob([`\uFEFF${headers.join(';')}\r\n`], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -1217,7 +1219,7 @@ function Collaborateurs({
           hidden={activeSection !== 'hrbp'}
         >
           <div className="collaborator-step-help">
-            L'import Excel associe automatiquement chaque ligne au collaborateur grâce au matricule. Choisissez une FPR une fois pour les personnes non rattachées. La date d'embauche est obligatoire ; le matricule groupe reste facultatif.
+            L'import Excel associe automatiquement chaque ligne au collaborateur grâce au matricule. Choisissez une FPR une fois pour les personnes non rattachées. La date d'embauche est obligatoire ; le matricule groupe reste facultatif. Indiquez X ou x dans la colonne Formation si nécessaire.
           </div>
           <div className="collaborator-fields-grid collaborator-workflow-grid collaborator-hrbp-controls">
             <label className="collaborator-field">
