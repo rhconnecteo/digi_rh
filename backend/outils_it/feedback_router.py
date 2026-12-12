@@ -3,6 +3,7 @@ import os
 from uuid import UUID
 
 import psycopg
+from parcours_guard import ensure_parcours_open
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from creation_fpr.notifications import send_application_notification, EmailConfigurationError, EmailDeliveryError
 from psycopg.rows import dict_row
@@ -261,6 +262,7 @@ def save_tool_feedback(
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 _ensure_feedback_access(connection, user, collaborateur_id)
+                ensure_parcours_open(connection,identification_id=collaborateur_id)
                 assignment = connection.execute(
                     """
                     SELECT dio.id
@@ -322,6 +324,7 @@ def save_mail_feedback(
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 _ensure_feedback_access(connection, user, collaborateur_id)
+                ensure_parcours_open(connection,identification_id=collaborateur_id)
                 row = connection.execute(
                     """
                     INSERT INTO retours_mail_connecteo (
