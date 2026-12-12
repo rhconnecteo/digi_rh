@@ -616,7 +616,7 @@ function OutilsIT() {
                             onChange={(event) => updateToolRow(row.key, 'date_fin', event.target.value)}
                           />
                         </label>
-                        <button
+                        {row.statut !== 'Terminé' && <button
                           className="outils-it-remove-button"
                           type="button"
                           aria-label={`Supprimer ${row.outil_id ? 'cet outil' : 'cette ligne'}`}
@@ -624,7 +624,7 @@ function OutilsIT() {
                           onClick={() => setToolPendingRemoval(row)}
                         >
                           Retirer
-                        </button>
+                        </button>}
                       </article>
                     )
                   })}
