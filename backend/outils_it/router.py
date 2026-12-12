@@ -396,6 +396,9 @@ def save_it_case(
                 ).fetchone()["id"]
 
                 requested_tool_ids = [tool.outil_id for tool in tools]
+                completed = connection.execute("SELECT outil_id FROM dossier_it_outils WHERE dossier_id=%s AND actif=TRUE AND statut=%s",(dossier_id,"Terminé")).fetchall()
+                if completed and (payload.ne_pas_creer_outils or any(t["outil_id"] not in requested_tool_ids for t in completed)):
+                    raise HTTPException(409,"Un outil terminé ne peut pas être retiré.")
                 if requested_tool_ids:
                     valid_tools = connection.execute(
                         """
