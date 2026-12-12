@@ -476,12 +476,7 @@ def vision360(user=Depends(get_current_user)):
             WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND (NOT %s OR ic.matricule_cnto=%s)
             ORDER BY ic.nom,ic.prenom
         """,(own,mat)).fetchall()
-        existing=db.execute("""SELECT b.id,b.id AS base_id,b.matricule,b.nom_prenoms AS nom,b.matricule_groupe,b.date_embauche,b.statut,b.fonction,b.rattachement,b.poles AS pole,b.niveau,b.login,b.mails_connecteo AS mail_connecteo,b.fpr AS nom_fpr,v.date_visite,v.resultat AS aptitude
-            FROM public.base b LEFT JOIN public.visites_embauche v ON v.collaborateur_id=b.id
-            WHERE NULLIF(trim(b.matricule),'') IS NOT NULL AND (NOT %s OR b.matricule=%s)
-            AND NOT EXISTS (SELECT 1 FROM identification_collaborateur ic WHERE ic.matricule_cnto=b.matricule)
-            ORDER BY b.nom_prenoms""",(own,mat)).fetchall()
-        for row in rows+existing:
+        for row in rows:
             m=row["matricule"]
             row["formations"]=db.execute("SELECT fpr,formateur,date_debut,date_fin,decision,resultat_formateur,decision_rh,date_affectation,date_resultat,date_validation FROM public.suivi_formation WHERE matricule=%s ORDER BY id DESC",(m,)).fetchall()
             row["periodes"]=db.execute("""SELECT p.fpr,p.type_periode,p.date_debut,p.date_fin,p.echeance_initiale,p.decision,
@@ -491,6 +486,6 @@ def vision360(user=Depends(get_current_user)):
             row["outils"]=db.execute("""SELECT cat.nom,dio.ticket,dio.statut AS statut_creation,dio.date_debut,dio.date_fin,
                 CASE WHEN roi.statut IS NOT NULL THEN jsonb_build_object('statut',roi.statut,'updated_at',roi.updated_at) END AS retour
                 FROM dossiers_it d JOIN dossier_it_outils dio ON dio.dossier_id=d.id AND dio.actif
-                JOIN catalogue_outils_it cat ON cat.id=dio.outil_id LEFT JOIN retours_outils_it roi ON roi.dossier_outil_id=dio.id WHERE d.collaborateur_id=%s""",(row["id"],)).fetchall() if row in rows else []
-            row["retour_mail_connecteo"]=db.execute("SELECT statut,updated_at FROM retours_mail_connecteo WHERE collaborateur_id=%s",(row["id"],)).fetchone() if row in rows else None
-        return rows+existing
+                JOIN catalogue_outils_it cat ON cat.id=dio.outil_id LEFT JOIN retours_outils_it roi ON roi.dossier_outil_id=dio.id WHERE d.collaborateur_id=%s""",(row["id"],)).fetchall()
+            row["retour_mail_connecteo"]=db.execute("SELECT statut,updated_at FROM retours_mail_connecteo WHERE collaborateur_id=%s",(row["id"],)).fetchone()
+        return rows
