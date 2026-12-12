@@ -58,3 +58,18 @@
 @media(max-width:1000px){.v360 .v360-layout{grid-template-columns:minmax(180px,210px) minmax(0,1fr)}.v360 .v360-report{padding:16px}}
 @media(max-width:800px){.v360 .v360-layout{grid-template-columns:1fr}.v360 .v360-layout>aside{max-height:280px}.v360 .v360-report-heading{flex-wrap:wrap}}
 @media print{.v360 .v360-report{border:0;border-radius:0;box-shadow:none;padding:0}.v360-pill,.v360 .v360-report-section h3{-webkit-print-color-adjust:exact;print-color-adjust:exact}.v360 .v360-report-section th,.v360 .v360-report-section td{font-size:9px;padding:5px}.v360 .v360-tool-table-wrap{overflow:visible}}
+
+/* Distinct report chapter headings */
+.v360 .v360-report-section{margin:0 0 30px}
+.v360 .v360-report-section h3.v360-section-title{display:flex;align-items:center;gap:12px;min-height:54px;box-sizing:border-box;padding:12px 16px;margin:0 0 8px;border:0;border-radius:12px;background:#173a50;color:#fff;font-family:'DM Sans',sans-serif;font-size:17px;font-weight:700;line-height:1.35;letter-spacing:.01em}
+.v360-section-number{display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:9px;background:#ffffff26;color:#fff;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.v360-section-label{min-width:0;overflow-wrap:anywhere}
+.v360 .v360-section-title[data-section="03"]{background:#245b66}
+.v360 .v360-section-title[data-section="04"]{background:#514578}
+.v360 .v360-section-title[data-section="05"]{background:#805b24}
+.v360 .v360-section-title[data-section="06"]{background:#17634f}
+.v360 .v360-section-title[data-section="07"],.v360 .v360-section-title[data-section="08"]{background:#304e79}
+.v360 .v360-section-title[data-section="09"]{background:#45566c}
+.v360 .v360-tool-table-wrap{border-radius:10px}
+@media(max-width:800px){.v360 .v360-report-section h3.v360-section-title{font-size:15px;padding:10px 12px}}
+@media print{.v360 .v360-report-section{margin-bottom:16px}.v360 .v360-report-section h3.v360-section-title{min-height:0;font-size:13px;padding:7px 10px;margin-bottom:4px;print-color-adjust:exact;-webkit-print-color-adjust:exact}.v360-section-number{height:24px;flex-basis:24px;font-size:11px}}
