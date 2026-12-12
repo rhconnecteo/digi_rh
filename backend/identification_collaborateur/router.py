@@ -3,6 +3,7 @@ import os
 from uuid import UUID
 
 import psycopg
+from parcours_guard import ensure_parcours_open
 from fastapi import BackgroundTasks, APIRouter, HTTPException, Query, Request, status
 from psycopg.rows import dict_row
 
@@ -655,6 +656,7 @@ def update_comptes_batch(
                         item.matricule,
                         user,
                     )
+                    ensure_parcours_open(connection,identification_id=collaborator['id'])
                     _ensure_hiring_closed(connection, collaborator['nom_fpr'])
                     updated = connection.execute(
                         f"""
@@ -846,6 +848,7 @@ def update_compte(
                         detail="Collaborateur introuvable.",
                     )
                 _ensure_collaborator_access(connection, user, collaborator)
+                ensure_parcours_open(connection,identification_id=collaborateur_id)
                 _ensure_hiring_closed(connection, collaborator['nom_fpr'])
                 updated = connection.execute(
                     f"""
