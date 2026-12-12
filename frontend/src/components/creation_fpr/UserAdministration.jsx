@@ -19,7 +19,7 @@ const roleOptions = [
 ]
 
 function roleRequiresPoles(role) {
-  return ['demandeur','dirop'].includes(role)
+  return ['demandeur','dirop','formateur'].includes(role)
 }
 
 const allPoles = [
@@ -318,7 +318,7 @@ function UserAdministration({ onClose }) {
               onChange={(event) => setForm((current) => ({
                 ...current,
                 role: event.target.value,
-                poles: event.target.value==='dirop' ? current.poles.filter(p=>['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)) : event.target.value==='demandeur' ? current.poles : ['rh','dg','finance','it'].includes(event.target.value)?allPoles:[],
+                poles: event.target.value==='dirop' ? current.poles.filter(p=>['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)) : ['demandeur','formateur'].includes(event.target.value) ? current.poles : ['rh','dg','finance','it'].includes(event.target.value)?allPoles:[],
               }))}
             >
               {roleOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
