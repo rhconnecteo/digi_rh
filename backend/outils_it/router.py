@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 import psycopg
+from parcours_guard import ensure_parcours_open
 from fastapi import BackgroundTasks, APIRouter, HTTPException, status
 from psycopg.rows import dict_row
 
@@ -363,6 +364,7 @@ def save_it_case(
                         detail="Ce collaborateur est introuvable.",
                     )
 
+                ensure_parcours_open(connection,identification_id=collaborateur_id)
                 previous = connection.execute('SELECT date_fin, ne_pas_creer_outils FROM dossiers_it WHERE collaborateur_id = %s', (collaborateur_id,)).fetchone()
                 dossier_id = connection.execute(
                     """
