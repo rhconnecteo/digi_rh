@@ -98,6 +98,7 @@ def ensure_schema():
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS commentaire_rh text")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS date_affectation timestamptz, ADD COLUMN IF NOT EXISTS date_resultat timestamptz, ADD COLUMN IF NOT EXISTS date_validation timestamptz")
         db.execute("ALTER TABLE public.suivi_formation ALTER COLUMN date_affectation SET DEFAULT now()")
+        db.execute("""UPDATE public.suivi_formation SET decision=resultat_formateur WHERE decision=\'En cours\' AND resultat_formateur IN (\'Fin de formation\',\'Formation terminée\',\'Validée\',\'Non validée\',\'Abandon de formation\',\'Abandon de poste\',\'Formation non nécessaire\')""")
 
 @router.get("/collaborateurs")
 def collaborateurs(q: str = "", user=Depends(rh_only)):
