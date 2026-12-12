@@ -447,7 +447,7 @@ def beneficiaires_sante(db, organisme):
                 if 0<=age<21: membres.append((f"enfant_{i}",nom,"Enfant",age))
         for cle,nom,lien,age in membres:
             s=index.get((p["id"],cle),{})
-            resultat.append({**p,"beneficiaire":cle,"nom_beneficiaire":nom,"lien":lien,"age":age,"numero":s.get("numero"),"etat":s.get("etat") or "En attente de remplissage du dossier","date_affiliation":s.get("date_affiliation")})
+            resultat.append({**p,"beneficiaire":cle,"nom_beneficiaire":nom,"lien":lien,"age":age,"enregistre":bool(s),"numero":s.get("numero"),"etat":s.get("etat") or "En attente de remplissage du dossier","date_affiliation":s.get("date_affiliation")})
     return resultat
 
 @router.get("/sante/affiliations/{organisme}")
@@ -515,7 +515,18 @@ def vision360(user=Depends(get_current_user)):
             row["periodes"]=db.execute("""SELECT p.fpr,p.type_periode,p.date_debut,p.date_fin,p.echeance_initiale,p.decision,
                 (SELECT h.cree_le FROM public.historique_pe_pp h WHERE h.suivi_id=p.id AND h.decision=p.decision AND p.decision<>'En cours' ORDER BY h.id DESC LIMIT 1) AS date_validation
                 FROM public.suivi_pe_pp p WHERE p.matricule=%s ORDER BY p.id DESC""",(m,)).fetchall()
-            row["affiliations"]=db.execute("SELECT organisme,etat,date_affiliation FROM public.affiliations_sante WHERE collaborateur_id=%s ORDER BY organisme",(row["base_id"],)).fetchall()
+            row["affiliations"]=db.execute("""SELECT organisme, COALESCE(etat, CASE WHEN date_affiliation IS NOT NULL THEN 'Affilié' ELSE 'En attente' END) AS etat,date_affiliation
+                FROM public.affiliations_sante WHERE collaborateur_id=%s AND organisme<>'ASCOMA'
+                UNION ALL
+                SELECT 'ASCOMA',etat,date_affiliation FROM public.affiliations_ascoma
+                WHERE identification_id=%s AND beneficiaire='principal'
+                UNION ALL
+                SELECT 'ASCOMA',s.etat,s.date_affiliation FROM public.affiliations_sante s
+                WHERE s.collaborateur_id=%s AND s.organisme='ASCOMA' AND s.beneficiaire='principal'
+                AND NOT EXISTS (SELECT 1 FROM public.affiliations_ascoma a WHERE a.identification_id=%s AND a.beneficiaire='principal')
+                ORDER BY organisme""",(row["base_id"],row["id"],row["base_id"],row["id"])).fetchall()
+            if (row["statut"] or "").strip().upper() in ("CDI","CDD") and not any(a["organisme"]=="ASCOMA" for a in row["affiliations"]):
+                row["affiliations"].append({"organisme":"ASCOMA","etat":"En attente de remplissage du dossier","date_affiliation":None})
             row["outils"]=db.execute("""SELECT cat.nom,dio.ticket,dio.statut AS statut_creation,dio.date_debut,dio.date_fin,
                 CASE WHEN roi.statut IS NOT NULL THEN jsonb_build_object('statut',roi.statut,'updated_at',roi.updated_at) END AS retour
                 FROM dossiers_it d JOIN dossier_it_outils dio ON dio.dossier_id=d.id AND dio.actif
