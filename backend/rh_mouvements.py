@@ -31,6 +31,10 @@ def ensure_schema():
                 db.execute(f"ALTER TABLE public.{table} DROP CONSTRAINT IF EXISTS {table}_collaborateur_id_fkey")
                 db.execute(f"ALTER TABLE public.{table} RENAME TO {table}_legacy_bigint")
         db.execute("CREATE TABLE IF NOT EXISTS public.affiliations_sante (collaborateur_id uuid REFERENCES public.base(id), organisme text NOT NULL CHECK (organisme IN ('OSTIE','FUNHECE','ASCOMA')), beneficiaire text NOT NULL, numero text, etat text, date_affiliation date, auteur text NOT NULL, PRIMARY KEY(collaborateur_id,organisme,beneficiaire))")
+        db.execute("""CREATE TABLE IF NOT EXISTS public.affiliations_ascoma (
+            identification_id uuid NOT NULL REFERENCES identification_collaborateur(id),
+            beneficiaire text NOT NULL, numero text, etat text, date_affiliation date,
+            auteur text NOT NULL, PRIMARY KEY(identification_id,beneficiaire))""")
         visit_column = db.execute("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='visites_nouvelles_embauches' AND column_name='identification_id'").fetchone()
         if visit_column and visit_column["data_type"] == "bigint":
             db.execute("ALTER TABLE public.visites_nouvelles_embauches RENAME TO visites_nouvelles_embauches_legacy_bigint")
@@ -405,10 +409,28 @@ def enregistrer_visite(identifiant:UUID,payload:VisiteEmbauche,user=Depends(hse_
         RETURNING date_visite,resultat""",(identifiant,payload.resultat,str(user["id"]))).fetchone()
 
 def beneficiaires_sante(db, organisme):
-    personnes=db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut,to_jsonb(c) AS famille
+    if organisme == "ASCOMA":
+        personnes = db.execute(f"""SELECT ic.id, ic.matricule_cnto AS matricule,
+            concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms, ic.date_embauche, ic.statut,
+            to_jsonb(ic) AS famille
+            FROM identification_collaborateur ic
+            WHERE {NOUVELLE_EMBAUCHE}
+            AND upper(trim(ic.statut)) IN ('CDI','CDD')
+            ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""").fetchall()
+        suivis = db.execute("SELECT identification_id AS collaborateur_id, beneficiaire, numero, etat, date_affiliation FROM public.affiliations_ascoma").fetchall()
+        # Preserve previously recorded affiliations when the matricule matches uniquely.
+        anciens = db.execute("""SELECT ic.id AS collaborateur_id, s.beneficiaire, s.numero, s.etat, s.date_affiliation
+            FROM public.affiliations_sante s JOIN public.base b ON b.id=s.collaborateur_id
+            JOIN identification_collaborateur ic ON ic.matricule_cnto=b.matricule
+            WHERE s.organisme='ASCOMA'
+            AND (SELECT count(*) FROM public.base b2 WHERE b2.matricule=b.matricule)=1
+            AND (SELECT count(*) FROM identification_collaborateur i2 WHERE i2.matricule_cnto=ic.matricule_cnto)=1""").fetchall()
+        suivis = anciens + suivis
+    else:
+        personnes=db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut,to_jsonb(c) AS famille
         FROM public.base c
         WHERE c.date_depart IS NULL ORDER BY c.date_embauche DESC NULLS LAST,c.nom_prenoms""").fetchall()
-    suivis=db.execute("SELECT * FROM public.affiliations_sante WHERE organisme=%s",(organisme,)).fetchall()
+        suivis=db.execute("SELECT * FROM public.affiliations_sante WHERE organisme=%s",(organisme,)).fetchall()
     index={(s["collaborateur_id"],s["beneficiaire"]):s for s in suivis}
     resultat=[]
     for p in personnes:
@@ -418,11 +440,11 @@ def beneficiaires_sante(db, organisme):
         membres=[("principal",p["nom_prenoms"],"Collaborateur",None)]
         if organisme=="ASCOMA":
             situation=(famille.get("situation_matrimoniale") or "").casefold().replace("é","e")
-            if situation.startswith("marie") and famille.get("nom_conjoint_legitime"):
-                membres.append(("conjoint",famille["nom_conjoint_legitime"],"Conjoint",None))
+            if situation.startswith("marie") and famille.get("nom_conjoint"):
+                membres.append(("conjoint",famille["nom_conjoint"],"Conjoint",None))
             for i in range(1,7):
-                nom=famille.get(f"enfant{i}")
-                naissance=famille.get(f"date_naissance_enfant{i}")
+                nom=famille.get(f"enfant_{i}")
+                naissance=famille.get(f"date_naissance_enfant_{i}")
                 if not nom or not naissance: continue
                 try: d=date.fromisoformat(str(naissance)[:10])
                 except ValueError: continue
@@ -446,12 +468,25 @@ class AffiliationSante(BaseModel):
 @router.put("/sante/affiliations/{organisme}/{identifiant}/{beneficiaire}")
 def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:UUID,beneficiaire:str,payload:AffiliationSante,user=Depends(hse_only)):
     with connect() as db:
-        ensure_parcours_open(db,base_id=identifiant)
+        if organisme == "ASCOMA":
+            ensure_parcours_open(db,identification_id=identifiant)
+        else:
+            ensure_parcours_open(db,base_id=identifiant)
         if not any(r["id"]==identifiant and r["beneficiaire"]==beneficiaire for r in beneficiaires_sante(db,organisme)):
             raise HTTPException(422,"Bénéficiaire non éligible.")
         numero=(payload.numero or "").strip() or None
         if organisme=="ASCOMA" and payload.etat=="Carte déjà reçue" and not numero:
             raise HTTPException(422,"Numéro ASCOMA obligatoire.")
+        if organisme == "ASCOMA":
+            return db.execute("""INSERT INTO public.affiliations_ascoma
+                (identification_id,beneficiaire,numero,etat,date_affiliation,auteur)
+                VALUES (%s,%s,%s,%s,CASE WHEN %s THEN CURRENT_DATE END,%s)
+                ON CONFLICT (identification_id,beneficiaire) DO UPDATE SET
+                numero=EXCLUDED.numero,etat=EXCLUDED.etat,
+                date_affiliation=CASE WHEN EXCLUDED.date_affiliation IS NULL THEN NULL
+                    ELSE COALESCE(affiliations_ascoma.date_affiliation,EXCLUDED.date_affiliation) END,
+                auteur=EXCLUDED.auteur RETURNING *""",
+                (identifiant,beneficiaire,numero,payload.etat,payload.etat=="Carte déjà reçue",str(user["id"]))).fetchone()
         return db.execute("""INSERT INTO public.affiliations_sante (collaborateur_id,organisme,beneficiaire,numero,etat,date_affiliation,auteur)
         VALUES (%s,%s,%s,%s,%s,CASE WHEN %s THEN CURRENT_DATE END,%s)
         ON CONFLICT (collaborateur_id,organisme,beneficiaire) DO UPDATE SET numero=EXCLUDED.numero,etat=EXCLUDED.etat,date_affiliation=CASE WHEN EXCLUDED.date_affiliation IS NULL THEN NULL ELSE COALESCE(affiliations_sante.date_affiliation,EXCLUDED.date_affiliation) END,auteur=EXCLUDED.auteur RETURNING *""",(identifiant,organisme,beneficiaire,numero,payload.etat,payload.affilie,str(user["id"]))).fetchone()
