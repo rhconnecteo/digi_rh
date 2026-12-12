@@ -90,6 +90,8 @@ def ensure_schema():
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS commentaire_formateur text")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS decision_rh text")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS commentaire_rh text")
+        db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS date_affectation timestamptz, ADD COLUMN IF NOT EXISTS date_resultat timestamptz, ADD COLUMN IF NOT EXISTS date_validation timestamptz")
+        db.execute("ALTER TABLE public.suivi_formation ALTER COLUMN date_affectation SET DEFAULT now()")
 
 @router.get("/collaborateurs")
 def collaborateurs(q: str = "", user=Depends(rh_only)):
@@ -277,7 +279,7 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
             if row["resultat_formateur"]=="Formation non nécessaire":
                 raise HTTPException(409,"Formation non nécessaire.")
             if payload.decision=="Formation non nécessaire":
-                return db.execute("""UPDATE public.suivi_formation SET resultat_formateur=%s,commentaire_formateur=%s,decision=%s
+                return db.execute("""UPDATE public.suivi_formation SET date_resultat=now(),resultat_formateur=%s,commentaire_formateur=%s,decision=%s
                 WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,identifiant)).fetchone()
             debut=payload.date_debut or row["date_debut"]
             fin=payload.date_fin or row["date_fin"]
@@ -285,11 +287,11 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
                 raise HTTPException(422,"Dates de formation requises.")
             if fin<debut:
                 raise HTTPException(422,"Dates incohérentes.")
-            return db.execute("""UPDATE public.suivi_formation SET resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
+            return db.execute("""UPDATE public.suivi_formation SET date_resultat=now(),resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
             WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,debut,fin,identifiant)).fetchone()
         if payload.decision in ("En cours","Formation non nécessaire"):
             raise HTTPException(422,"Décision finale requise.")
-        return db.execute("""UPDATE public.suivi_formation SET decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
+        return db.execute("""UPDATE public.suivi_formation SET date_validation=now(),decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
         WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,payload.commentaire,identifiant)).fetchone()
 
 class MouvementCreate(BaseModel):
@@ -439,3 +441,46 @@ def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:U
         return db.execute("""INSERT INTO public.affiliations_sante (collaborateur_id,organisme,beneficiaire,numero,etat,date_affiliation,auteur)
         VALUES (%s,%s,%s,%s,%s,CASE WHEN %s THEN CURRENT_DATE END,%s)
         ON CONFLICT (collaborateur_id,organisme,beneficiaire) DO UPDATE SET numero=EXCLUDED.numero,etat=EXCLUDED.etat,date_affiliation=CASE WHEN EXCLUDED.date_affiliation IS NULL THEN NULL ELSE COALESCE(affiliations_sante.date_affiliation,EXCLUDED.date_affiliation) END,auteur=EXCLUDED.auteur RETURNING *""",(identifiant,organisme,beneficiaire,numero,payload.etat,payload.affilie,str(user["id"]))).fetchone()
+
+
+@router.get("/vision360")
+def vision360(user=Depends(get_current_user)):
+    # Read-only projection; never expose medical details, personal contacts or family names.
+    with connect() as db:
+        own = user.get("role") == "collaborateur"
+        account = db.execute("SELECT matricule FROM utilisateurs WHERE id=%s",(user["id"],)).fetchone()
+        mat = (account or {}).get("matricule") or ""
+        rows = db.execute("""
+            SELECT ic.id, ic.matricule_cnto AS matricule, ic.nom, ic.prenom,
+                   ic.matricule_groupe, ic.date_embauche, ic.statut, ic.nom_fpr,
+                   ic.formation_necessaire, ic.login, ic.mail_cnto AS mail_connecteo,
+                   cf.fonction, cf.direction AS rattachement, cf.pole, cf.niveau,
+                   v.date_visite, v.resultat AS aptitude,
+                   d.ne_pas_creer_outils AS aucun_outil_requis,
+                   b.id AS base_id
+            FROM identification_collaborateur ic
+            LEFT JOIN LATERAL (SELECT fonction,direction,pole,niveau FROM creation_fpr WHERE nom_fpr=ic.nom_fpr ORDER BY created_at DESC LIMIT 1) cf ON true
+            LEFT JOIN public.visites_nouvelles_embauches v ON v.identification_id=ic.id
+            LEFT JOIN dossiers_it d ON d.collaborateur_id=ic.id
+            LEFT JOIN LATERAL (SELECT id FROM public.base WHERE matricule=ic.matricule_cnto ORDER BY id LIMIT 1) b ON true
+            WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND (NOT %s OR ic.matricule_cnto=%s)
+            ORDER BY ic.nom,ic.prenom
+        """,(own,mat)).fetchall()
+        existing=db.execute("""SELECT b.id,b.id AS base_id,b.matricule,b.nom_prenoms AS nom,b.matricule_groupe,b.date_embauche,b.statut,b.fonction,b.rattachement,b.poles AS pole,b.niveau,b.login,b.mails_connecteo AS mail_connecteo,b.fpr AS nom_fpr,v.date_visite,v.resultat AS aptitude
+            FROM public.base b LEFT JOIN public.visites_embauche v ON v.collaborateur_id=b.id
+            WHERE NULLIF(trim(b.matricule),'') IS NOT NULL AND (NOT %s OR b.matricule=%s)
+            AND NOT EXISTS (SELECT 1 FROM identification_collaborateur ic WHERE ic.matricule_cnto=b.matricule)
+            ORDER BY b.nom_prenoms""",(own,mat)).fetchall()
+        for row in rows+existing:
+            m=row["matricule"]
+            row["formations"]=db.execute("SELECT fpr,formateur,date_debut,date_fin,decision,resultat_formateur,decision_rh,date_affectation,date_resultat,date_validation FROM public.suivi_formation WHERE matricule=%s ORDER BY id DESC",(m,)).fetchall()
+            row["periodes"]=db.execute("""SELECT p.fpr,p.type_periode,p.date_debut,p.date_fin,p.echeance_initiale,p.decision,
+                (SELECT h.cree_le FROM public.historique_pe_pp h WHERE h.suivi_id=p.id AND h.decision=p.decision AND p.decision<>'En cours' ORDER BY h.id DESC LIMIT 1) AS date_validation
+                FROM public.suivi_pe_pp p WHERE p.matricule=%s ORDER BY p.id DESC""",(m,)).fetchall()
+            row["affiliations"]=db.execute("SELECT organisme,etat,date_affiliation FROM public.affiliations_sante WHERE collaborateur_id=%s ORDER BY organisme",(row["base_id"],)).fetchall()
+            row["outils"]=db.execute("""SELECT cat.nom,dio.ticket,dio.statut AS statut_creation,dio.date_debut,dio.date_fin,
+                CASE WHEN roi.statut IS NOT NULL THEN jsonb_build_object('statut',roi.statut,'updated_at',roi.updated_at) END AS retour
+                FROM dossiers_it d JOIN dossier_it_outils dio ON dio.dossier_id=d.id AND dio.actif
+                JOIN catalogue_outils_it cat ON cat.id=dio.outil_id LEFT JOIN retours_outils_it roi ON roi.dossier_outil_id=dio.id WHERE d.collaborateur_id=%s""",(row["id"],)).fetchall() if row in rows else []
+            row["retour_mail_connecteo"]=db.execute("SELECT statut,updated_at FROM retours_mail_connecteo WHERE collaborateur_id=%s",(row["id"],)).fetchone() if row in rows else None
+        return rows+existing
