@@ -286,28 +286,21 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
         if not row or (user["role"]=="formateur" and row["formateur_id"]!=user["id"]):
             raise HTTPException(404,"Formation introuvable.")
         ensure_parcours_open(db,matricule=row['matricule'])
-        if row["decision_rh"] or row["decision"]!="En cours":
+        if user["role"] != "formateur":
+            raise HTTPException(403,"Seul le formateur peut renseigner le résultat.")
+        if row["decision"]!="En cours":
             raise HTTPException(409,"Formation déjà clôturée.")
-        if user["role"]=="formateur":
-            if row["resultat_formateur"]=="Formation non nécessaire":
-                raise HTTPException(409,"Formation non nécessaire.")
-            if payload.decision=="Formation non nécessaire":
-                return db.execute("""UPDATE public.suivi_formation SET date_resultat=now(),resultat_formateur=%s,commentaire_formateur=%s,decision=%s
-                WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,identifiant)).fetchone()
-            debut=payload.date_debut or row["date_debut"]
-            fin=payload.date_fin or row["date_fin"]
-            if not debut or not fin:
-                raise HTTPException(422,"Dates de formation requises.")
-            if fin<debut:
-                raise HTTPException(422,"Dates incohérentes.")
-            return db.execute("""UPDATE public.suivi_formation SET date_resultat=now(),resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
-            WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,debut,fin,identifiant)).fetchone()
-        if not row["resultat_formateur"] or row["resultat_formateur"]=="En cours":
-            raise HTTPException(409,"Le résultat du formateur est requis avant la décision RH.")
-        if payload.decision in ("En cours","Formation non nécessaire"):
-            raise HTTPException(422,"Décision finale requise.")
-        return db.execute("""UPDATE public.suivi_formation SET date_validation=now(),decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
-        WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,payload.commentaire,identifiant)).fetchone()
+        debut=payload.date_debut or row["date_debut"]
+        fin=payload.date_fin or row["date_fin"]
+        if payload.decision!="Formation non nécessaire" and (not debut or not fin):
+            raise HTTPException(422,"Dates de formation requises.")
+        if debut and fin and fin<debut:
+            raise HTTPException(422,"Dates incohérentes.")
+        return db.execute("""UPDATE public.suivi_formation SET
+            date_resultat=CASE WHEN %s='En cours' THEN NULL ELSE now() END,
+            resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s,decision=%s
+            WHERE id=%s RETURNING *""",(payload.decision,payload.decision,payload.commentaire,debut,fin,payload.decision,identifiant)).fetchone()
+
 
 class MouvementCreate(BaseModel):
     collaborateur_id: UUID
