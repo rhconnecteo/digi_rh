@@ -5,7 +5,7 @@ import { playSuccessSound } from '../../../uiFeedback'
 
 const initialForm = {
   date_demande: '',
-  duree: '',
+  date_embauche: '',
   pole: '',
   fonction: '',
   statut: '',
@@ -284,6 +284,9 @@ export function SignaturePad({
 }
 
 const recruitmentDescriptions = {
+  'Nomination au poste': 'Mouvement interne vers une nouvelle fonction.',
+  'CDD-sation': 'Passage vers un contrat à durée déterminée.',
+  'CDI-sation': 'Passage vers un contrat à durée indéterminée.',
   'Nouveau poste': 'Création d’un poste qui n’existe pas encore.',
   Rajout: 'Augmentation de l’effectif sur un poste existant.',
   Remplacement: 'Remplacement d’un collaborateur sur un poste existant.',
@@ -439,7 +442,6 @@ function Formulaire({
   const [selectedFunctionIndex, setSelectedFunctionIndex] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const dateEmbauche = addWorkingDays(form.date_demande, form.duree)
   const generatedReference = generateFprReference(form)
   const contractDurationRequired = ['CDD', 'Stage'].includes(form.statut)
 
@@ -476,7 +478,8 @@ function Formulaire({
       ...form,
       nom_fpr: generatedReference,
       motif_demande: motifDemande,
-      duree: form.duree === '' ? null : Number(form.duree),
+      duree: null,
+      date_embauche: form.date_embauche || null,
       nombre_a_recruter: Number(form.nombre_a_recruter),
       effectif_actuel_poste: Number(form.effectif_actuel_poste),
       nb_subordonnes: toOptionalInteger(form.nb_subordonnes),
@@ -594,6 +597,10 @@ function Formulaire({
               <span>Nombre de subordonnés</span>
               <input name="nb_subordonnes" type="number" min="0" step="1" value={form.nb_subordonnes} onChange={handleChange} />
             </label>
+            <label className="form-field">
+              <span>Date d'intégration souhaitée</span>
+              <input name="date_embauche" type="date" value={form.date_embauche} onChange={handleChange} required />
+            </label>
           </div>
         </fieldset>
 
@@ -640,14 +647,6 @@ function Formulaire({
                 placeholder="Ex. 6 mois"
                 required={contractDurationRequired}
               />
-            </label>
-            <label className="form-field">
-              <span>Délai de recrutement (jours ouvrables)</span>
-              <input name="duree" type="number" min="0" step="1" value={form.duree} onChange={handleChange} />
-            </label>
-            <label className="form-field">
-              <span>Date d'embauche calculée</span>
-              <input type="date" value={dateEmbauche} readOnly />
             </label>
             <label className="form-field form-field-wide">
               <span>Justification — {motifDemande.toLowerCase()}</span>

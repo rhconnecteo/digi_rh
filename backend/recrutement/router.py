@@ -115,7 +115,7 @@ def _get_database_url() -> str:
 def list_recruitment_processes(user: CurrentUser) -> list[ProcessusRecrutementResponse]:
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
-            query = RECRUITMENT_SELECT + f" WHERE ({ELIGIBLE_FPR})"
+            query = RECRUITMENT_SELECT + f" WHERE ({ELIGIBLE_FPR}) AND COALESCE(cf.type_de_recrutement,'') NOT IN ('Nomination au poste','CDD-sation','CDI-sation')"
             parameters: tuple[object, ...] = ()
             pole_filter = authorized_pole_filter(user, "cf.pole")
             if pole_filter:
@@ -171,7 +171,7 @@ def save_recruitment_process(
                            statut AS statut_fpr, niveau, nombre_a_recruter,
                            type_de_recrutement, raison_recrutement
                     FROM creation_fpr AS cf
-                    WHERE nom_fpr = %s AND ({ELIGIBLE_FPR})
+                    WHERE nom_fpr = %s AND ({ELIGIBLE_FPR}) AND COALESCE(cf.type_de_recrutement,'') NOT IN ('Nomination au poste','CDD-sation','CDI-sation')
                     """,
                     (payload.nom_fpr,),
                 ).fetchall()

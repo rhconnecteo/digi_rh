@@ -188,6 +188,7 @@ class IdentificationCollaborateurRequest(BaseModel):
 
 
 class RattachementCollaborateurRequest(BaseModel):
+    formation_necessaire: bool = False
     model_config = ConfigDict(str_strip_whitespace=True)
 
     nom_fpr: str = Field(min_length=1)
@@ -196,6 +197,7 @@ class RattachementCollaborateurRequest(BaseModel):
 
 
 class RattachementCollaborateurBatchItem(BaseModel):
+    formation_necessaire: bool = False
     model_config = ConfigDict(str_strip_whitespace=True)
 
     matricule: str = Field(min_length=1)

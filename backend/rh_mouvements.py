@@ -1,9 +1,12 @@
+from auth import user_has_authorized_pole, authorized_poles_for_user
 import os
 import calendar
 from datetime import date, timedelta
 from typing import Literal
+from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
+from parcours_guard import ensure_parcours_open
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from auth import get_current_user
@@ -21,6 +24,20 @@ def connect():
 
 def ensure_schema():
     with connect() as db:
+        # Preserve old bigint records separately; never truncate or delete them.
+        for table in ("mouvements_internes", "affiliations_sante", "visites_embauche"):
+            column = db.execute("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name=%s AND column_name='collaborateur_id'", (table,)).fetchone()
+            if column and column["data_type"] == "bigint":
+                db.execute(f"ALTER TABLE public.{table} DROP CONSTRAINT IF EXISTS {table}_collaborateur_id_fkey")
+                db.execute(f"ALTER TABLE public.{table} RENAME TO {table}_legacy_bigint")
+        db.execute("CREATE TABLE IF NOT EXISTS public.affiliations_sante (collaborateur_id uuid REFERENCES public.base(id), organisme text NOT NULL CHECK (organisme IN ('OSTIE','FUNHECE','ASCOMA')), beneficiaire text NOT NULL, numero text, etat text, date_affiliation date, auteur text NOT NULL, PRIMARY KEY(collaborateur_id,organisme,beneficiaire))")
+        visit_column = db.execute("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='visites_nouvelles_embauches' AND column_name='identification_id'").fetchone()
+        if visit_column and visit_column["data_type"] == "bigint":
+            db.execute("ALTER TABLE public.visites_nouvelles_embauches RENAME TO visites_nouvelles_embauches_legacy_bigint")
+        db.execute("CREATE TABLE IF NOT EXISTS public.visites_nouvelles_embauches (identification_id uuid PRIMARY KEY REFERENCES identification_collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS public.visites_embauche (collaborateur_id uuid PRIMARY KEY REFERENCES public.base(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
+        db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
+        db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id uuid NOT NULL REFERENCES public.base(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
         db.execute("""
         CREATE TABLE IF NOT EXISTS public.suivi_pe_pp (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -35,6 +52,8 @@ def ensure_schema():
             UNIQUE (matricule, fpr)
         )
         """)
+        db.execute("ALTER TABLE public.suivi_pe_pp DROP CONSTRAINT IF EXISTS suivi_pe_pp_type_periode_check")
+        db.execute("ALTER TABLE public.suivi_pe_pp ADD CONSTRAINT suivi_pe_pp_type_periode_check CHECK (type_periode IN ('PE','PP','CDD'))")
         db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS echeance_initiale date")
         db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS duree_initiale text")
         db.execute("ALTER TABLE public.suivi_pe_pp ADD COLUMN IF NOT EXISTS duree_renouvellement text")
@@ -52,6 +71,8 @@ def ensure_schema():
         )
         """)
 
+        db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,renouvelable)
+        SELECT nouveau_matricule,fpr,motif,'CDD',date_effet,date_fin_contrat,date_fin_contrat,true FROM public.mouvements_internes WHERE motif='CDD-sation' AND date_fin_contrat IS NOT NULL ON CONFLICT (matricule,fpr) DO NOTHING""")
         db.execute("""UPDATE public.suivi_pe_pp p SET echeance_initiale=COALESCE(
             (SELECT h.ancienne_fin FROM public.historique_pe_pp h WHERE h.suivi_id=p.id ORDER BY h.id LIMIT 1),p.date_fin)
             WHERE p.echeance_initiale IS NULL""")
@@ -65,19 +86,22 @@ def ensure_schema():
         )
         """)
 
+        db.execute("ALTER TABLE public.suivi_formation ALTER COLUMN date_debut DROP NOT NULL, ALTER COLUMN date_fin DROP NOT NULL")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS formateur_id bigint")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS resultat_formateur text")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS commentaire_formateur text")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS decision_rh text")
         db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS commentaire_rh text")
+        db.execute("ALTER TABLE public.suivi_formation ADD COLUMN IF NOT EXISTS date_affectation timestamptz, ADD COLUMN IF NOT EXISTS date_resultat timestamptz, ADD COLUMN IF NOT EXISTS date_validation timestamptz")
+        db.execute("ALTER TABLE public.suivi_formation ALTER COLUMN date_affectation SET DEFAULT now()")
 
 @router.get("/collaborateurs")
 def collaborateurs(q: str = "", user=Depends(rh_only)):
     with connect() as db:
         return db.execute("""
             SELECT id, matricule, matricule_groupe, nom_prenoms, statut,
-                   fonction, rattachement, poles, date_embauche, date_debut_fonction
-            FROM public.collaborateur
+                   fonction, rattachement, poles, date_embauche, NULL::date AS date_debut_fonction
+            FROM public.base
             WHERE date_depart IS NULL
               AND (matricule ILIKE %s OR nom_prenoms ILIKE %s)
             ORDER BY nom_prenoms LIMIT 50
@@ -110,11 +134,18 @@ def periodes(user=Depends(rh_only)):
             LEFT JOIN public.suivi_pe_pp p ON p.matricule=ic.matricule_cnto AND p.fpr=ic.nom_fpr
             WHERE upper(trim(ic.statut))='CDI' AND NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL
               AND ({ELIGIBLE_FPR})
-            ORDER BY p.date_fin NULLS FIRST, ic.nom, ic.prenom
+            UNION ALL
+            SELECT p.id,m.nouveau_matricule,m.fpr,m.nom_prenoms,m.nouvelle_fonction,m.nouveau_statut,m.motif,CASE WHEN m.motif='CDD-sation' THEN 'CDD' WHEN m.motif='Nomination au poste' THEN 'PP' ELSE 'PE' END,COALESCE(p.date_debut,m.date_effet),
+              EXISTS (SELECT 1 FROM public.historique_pe_pp h WHERE h.suivi_id=p.id AND h.decision='Renouvellement') OR COALESCE(p.date_fin>p.echeance_initiale,false),
+              p.date_fin,p.echeance_initiale,p.duree_initiale,p.duree_renouvellement,p.renouvelable,
+              CASE WHEN p.date_fin>p.echeance_initiale THEN p.date_fin END,COALESCE(p.decision,'À renseigner'),p.commentaire
+            FROM public.mouvements_internes m LEFT JOIN public.suivi_pe_pp p ON m.nouveau_matricule=p.matricule AND m.fpr=p.fpr
+            WHERE (upper(trim(m.nouveau_statut))='CDI' OR m.motif='CDD-sation') AND NOT EXISTS (SELECT 1 FROM identification_collaborateur ic WHERE ic.matricule_cnto=m.nouveau_matricule AND ic.nom_fpr=m.fpr AND upper(trim(ic.statut))='CDI')
+            ORDER BY date_fin NULLS FIRST, nom_prenoms
         """).fetchall()
 
 class Decision(BaseModel):
-    decision: Literal["Renouvellement","En cours","Fin PE","Fin PP","Validée","Abandon de poste"]
+    decision: Literal["Renouvellement","En cours","Fin PE","Fin PP","Fin CDD","Validée","Abandon de poste"]
     duree: Literal["45j","2m","3m","6m","1a"] | None = None
     commentaire: str = ""
     renouvelable: bool | None = None
@@ -125,23 +156,26 @@ def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
         row = db.execute("SELECT * FROM public.suivi_pe_pp WHERE id=%s FOR UPDATE",(identifiant,)).fetchone()
         if not row:
             raise HTTPException(404,"Période introuvable.")
+        ensure_parcours_open(db,matricule=row['matricule'])
         if row["decision"] != "En cours":
             raise HTTPException(409,"Période déjà clôturée.")
         fin = row["date_fin"]
         if payload.decision == "Renouvellement":
-            if (row["echeance_initiale"] and row["date_fin"] > row["echeance_initiale"]) or db.execute("SELECT 1 FROM public.historique_pe_pp WHERE suivi_id=%s AND decision=%s",(identifiant,"Renouvellement")).fetchone():
+            if row["type_periode"] != "CDD" and ((row["echeance_initiale"] and row["date_fin"] > row["echeance_initiale"]) or db.execute("SELECT 1 FROM public.historique_pe_pp WHERE suivi_id=%s AND decision=%s",(identifiant,"Renouvellement")).fetchone()):
                 raise HTTPException(409,"Un seul renouvellement est autorisé.")
             if payload.renouvelable is not True:
                 raise HTTPException(422,"Indiquer que la période est renouvelable.")
             if not payload.duree:
                 raise HTTPException(422,"Durée obligatoire.")
             fin = fin_periode(fin + timedelta(days=1), payload.duree)
-        if payload.decision in ("Fin PE","Fin PP") and payload.decision != "Fin "+row["type_periode"]:
+        if payload.decision in ("Fin PE","Fin PP","Fin CDD") and payload.decision != "Fin "+row["type_periode"]:
             raise HTTPException(422,"Type de période incorrect.")
         db.execute("""INSERT INTO public.historique_pe_pp
             (suivi_id,ancienne_fin,nouvelle_fin,decision,commentaire,auteur)
             VALUES (%s,%s,%s,%s,%s,%s)""",
             (identifiant,row["date_fin"],fin,payload.decision,payload.commentaire,str(user.get("id",""))))
+        if row["type_periode"]=="CDD" and payload.decision=="Renouvellement":
+            db.execute("UPDATE public.mouvements_internes SET date_fin_contrat=%s WHERE fpr=%s AND nouveau_matricule=%s",(fin,row["fpr"],row["matricule"]))
         return db.execute("""UPDATE public.suivi_pe_pp SET date_fin=%s,decision=%s,commentaire=%s,
             renouvelable=COALESCE(%s,renouvelable),
             duree_renouvellement=COALESCE(%s,duree_renouvellement)
@@ -154,7 +188,7 @@ from recrutement.router import ELIGIBLE_FPR
 class PeriodeCreate(BaseModel):
     matricule: str = Field(min_length=1)
     fpr: str = Field(min_length=1)
-    motif: Literal["Nouveau poste","Rajout","Remplacement","Basculement CDD","Basculement CDI","Nomination au poste"]
+    motif: Literal["Nouveau poste","Rajout","Remplacement","Basculement CDD","Basculement CDI","Nomination au poste","CDI-sation","CDD-sation"]
     date_debut: date
     duree: Literal["45j","2m","3m","6m","1a"]
     renouvelable: bool | None = None
@@ -162,11 +196,14 @@ class PeriodeCreate(BaseModel):
 @router.post("/periodes", status_code=201)
 def create_periode(payload: PeriodeCreate, user=Depends(rh_only)):
     with connect() as db:
+        ensure_parcours_open(db,matricule=payload.matricule)
         fpr = db.execute(f"SELECT cf.nom_fpr, cf.type_de_recrutement FROM creation_fpr cf WHERE cf.nom_fpr=%s AND ({ELIGIBLE_FPR})", (payload.fpr,)).fetchone()
-        if not fpr or fpr["type_de_recrutement"] != payload.motif:
-            raise HTTPException(422,"FPR validée et motif correspondant requis.")
-        if not db.execute("SELECT 1 FROM identification_collaborateur WHERE matricule_cnto=%s AND nom_fpr=%s AND upper(trim(statut))='CDI'",(payload.matricule,payload.fpr)).fetchone():
-            raise HTTPException(422,"Collaborateur actif requis.")
+        interne=db.execute("SELECT 1 FROM public.mouvements_internes WHERE fpr=%s AND nouveau_matricule=%s AND motif=%s AND upper(trim(nouveau_statut))='CDI'",(payload.fpr,payload.matricule,payload.motif)).fetchone()
+        if not interne:
+            if not fpr or fpr["type_de_recrutement"] != payload.motif:
+                raise HTTPException(422,"FPR validée et motif correspondant requis.")
+            if not db.execute("SELECT 1 FROM identification_collaborateur WHERE matricule_cnto=%s AND nom_fpr=%s AND upper(trim(statut))='CDI'",(payload.matricule,payload.fpr)).fetchone():
+                raise HTTPException(422,"Collaborateur actif requis.")
         row = db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,duree_initiale,renouvelable)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
         (payload.matricule,payload.fpr,payload.motif,"PP" if payload.motif=="Nomination au poste" else "PE",payload.date_debut,fin_periode(payload.date_debut,payload.duree),fin_periode(payload.date_debut,payload.duree),payload.duree,payload.renouvelable)).fetchone()
@@ -183,8 +220,6 @@ class FormationCreate(BaseModel):
     matricule: str = Field(min_length=1)
     fpr: str = Field(min_length=1)
     formateur_id: int
-    date_debut: date
-    date_fin: date
 
 class FormationDecision(BaseModel):
     decision: Literal["En cours","Formation non nécessaire","Fin de formation","Formation terminée","Validée","Non validée","Abandon de formation","Abandon de poste"]
@@ -201,8 +236,8 @@ def formation_access(user=Depends(get_current_user)):
 def formation_options(user=Depends(rh_only)):
     with connect() as db:
         return {
-            "formateurs":db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall(),
-            "collaborateurs":db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
+            "formateurs":[{"id":t["id"],"nom_prenom":t["nom_prenom"],"poles":authorized_poles_for_user(t)} for t in db.execute("SELECT id,nom_prenom,role,pole FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall()],
+            "collaborateurs":db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,cf.pole,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
             FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
             WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
             AND NOT EXISTS (SELECT 1 FROM public.suivi_formation sf WHERE sf.matricule=ic.matricule_cnto AND sf.fpr=ic.nom_fpr)
@@ -221,18 +256,21 @@ def formations(user=Depends(formation_access)):
 
 @router.post("/formations",status_code=201)
 def create_formation(payload:FormationCreate,user=Depends(rh_only)):
-    if payload.date_fin < payload.date_debut:
-        raise HTTPException(422,"Dates incohérentes.")
     with connect() as db:
-        trainer=db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE id=%s AND role='formateur' AND is_active AND registration_status='approved'",(payload.formateur_id,)).fetchone()
+        ensure_parcours_open(db,matricule=payload.matricule)
+        trainer=db.execute("SELECT id,nom_prenom,role,pole FROM utilisateurs WHERE id=%s AND role='formateur' AND is_active AND registration_status='approved'",(payload.formateur_id,)).fetchone()
         if not trainer:
             raise HTTPException(422,"Formateur actif requis.")
-        if not db.execute(f"""SELECT 1 FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
-        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone():
-            raise HTTPException(422,"Identification et FPR validée requises.")
+        candidate=db.execute(f"""SELECT cf.pole FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
+        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone()
+        if not candidate:
+            raise HTTPException(422,"Collaborateur identifié et FPR validée requis.")
+        if not user_has_authorized_pole(trainer,candidate["pole"]):
+            raise HTTPException(422,"Ce formateur n’est pas habilité pour le pôle du collaborateur.")
+        db.execute("UPDATE identification_collaborateur SET formation_necessaire=true WHERE matricule_cnto=%s AND nom_fpr=%s",(payload.matricule,payload.fpr))
         row=db.execute("""INSERT INTO public.suivi_formation (matricule,fpr,formateur,formateur_id,date_debut,date_fin)
         VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
-        (payload.matricule,payload.fpr,trainer["nom_prenom"],trainer["id"],payload.date_debut,payload.date_fin)).fetchone()
+        (payload.matricule,payload.fpr,trainer["nom_prenom"],trainer["id"],None,None)).fetchone()
         if not row:
             raise HTTPException(409,"Formation déjà enregistrée.")
         return row
@@ -243,21 +281,215 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
         row=db.execute("SELECT * FROM public.suivi_formation WHERE id=%s FOR UPDATE",(identifiant,)).fetchone()
         if not row or (user["role"]=="formateur" and row["formateur_id"]!=user["id"]):
             raise HTTPException(404,"Formation introuvable.")
+        ensure_parcours_open(db,matricule=row['matricule'])
         if row["decision_rh"] or row["decision"]!="En cours":
             raise HTTPException(409,"Formation déjà clôturée.")
         if user["role"]=="formateur":
             if row["resultat_formateur"]=="Formation non nécessaire":
                 raise HTTPException(409,"Formation non nécessaire.")
             if payload.decision=="Formation non nécessaire":
-                return db.execute("""UPDATE public.suivi_formation SET resultat_formateur=%s,commentaire_formateur=%s,decision=%s
+                return db.execute("""UPDATE public.suivi_formation SET date_resultat=now(),resultat_formateur=%s,commentaire_formateur=%s,decision=%s
                 WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,identifiant)).fetchone()
             debut=payload.date_debut or row["date_debut"]
             fin=payload.date_fin or row["date_fin"]
+            if not debut or not fin:
+                raise HTTPException(422,"Dates de formation requises.")
             if fin<debut:
                 raise HTTPException(422,"Dates incohérentes.")
-            return db.execute("""UPDATE public.suivi_formation SET resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
+            return db.execute("""UPDATE public.suivi_formation SET date_resultat=now(),resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
             WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,debut,fin,identifiant)).fetchone()
+        if not row["resultat_formateur"] or row["resultat_formateur"]=="En cours":
+            raise HTTPException(409,"Le résultat du formateur est requis avant la décision RH.")
         if payload.decision in ("En cours","Formation non nécessaire"):
             raise HTTPException(422,"Décision finale requise.")
-        return db.execute("""UPDATE public.suivi_formation SET decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
+        return db.execute("""UPDATE public.suivi_formation SET date_validation=now(),decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
         WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,payload.decision,payload.commentaire,identifiant)).fetchone()
+
+class MouvementCreate(BaseModel):
+    collaborateur_id: UUID
+    motif: Literal['Nomination au poste','CDD-sation','CDI-sation']
+    nouvelle_fonction: str | None = None
+    nouveau_matricule: str | None = None
+    date_effet: date
+    duree: Literal["45j","2m","3m","6m","1a"] | None = None
+    date_fin_contrat: date | None = None
+
+@router.get("/internes")
+def mouvements_internes(user=Depends(rh_only)):
+    with connect() as db:
+        return db.execute("SELECT * FROM public.mouvements_internes ORDER BY id DESC").fetchall()
+
+def reference_mouvement(db, motif, effet):
+    prefix = {"Nomination au poste":"FNP","CDD-sation":"FCDD","CDI-sation":"FCDI"}[motif]
+    rows = db.execute("SELECT fpr FROM public.mouvements_internes WHERE motif=%s",(motif,)).fetchall()
+    numbers = [int(r["fpr"][len(prefix):-6]) for r in rows if r["fpr"].startswith(prefix) and r["fpr"][len(prefix):-6].isdigit() and r["fpr"][-6:].isdigit()]
+    return f"{prefix}{max(numbers,default=0)+1}{effet:%m%Y}"
+
+@router.get("/internes/reference")
+def reference_interne(motif: Literal["Nomination au poste","CDD-sation","CDI-sation"], date_effet: date, user=Depends(rh_only)):
+    with connect() as db:
+        return {"reference": reference_mouvement(db,motif,date_effet)}
+
+@router.post("/internes",status_code=201)
+def appliquer_mouvement(payload:MouvementCreate,user=Depends(rh_only)):
+    if payload.date_effet > date.today():
+        raise HTTPException(422,"Appliquer le mouvement à sa date d'effet.")
+    with connect() as db:
+        db.execute("LOCK TABLE public.base IN SHARE ROW EXCLUSIVE MODE")
+        c=db.execute("SELECT * FROM public.base WHERE id=%s AND date_depart IS NULL FOR UPDATE",(payload.collaborateur_id,)).fetchone()
+        if not c:
+            raise HTTPException(422,"Collaborateur actif requis.")
+        ensure_parcours_open(db,base_id=payload.collaborateur_id)
+        motif=payload.motif
+        db.execute("LOCK TABLE public.mouvements_internes IN SHARE ROW EXCLUSIVE MODE")
+        ref=reference_mouvement(db,motif,payload.date_effet)
+        fonction=(payload.nouvelle_fonction or "").strip() if motif=="Nomination au poste" else c["fonction"]
+        if not fonction:
+            raise HTTPException(422,"Nouvelle fonction obligatoire.")
+        mat=c["matricule"]
+        statut=c["statut"]
+        if motif!="Nomination au poste":
+            mat=(payload.nouveau_matricule or "").strip().upper()
+            if not (c["matricule"] or "").upper().startswith("CI") or not mat.startswith("CN") or len(mat)<=2:
+                raise HTTPException(422,"Ancien matricule CI et nouveau matricule CN requis.")
+            statut="CDI" if motif=="CDI-sation" else "CDD"
+        if db.execute("SELECT 1 FROM public.base WHERE upper(trim(matricule))=upper(trim(%s)) AND id<>%s",(mat,c["id"])).fetchone():
+            raise HTTPException(409,"Matricule déjà attribué.")
+        if db.execute("SELECT 1 FROM public.mouvements_internes WHERE collaborateur_id=%s AND fpr=%s",(c["id"],ref)).fetchone():
+            raise HTTPException(409,"Mouvement déjà appliqué.")
+        if motif=="CDD-sation" and (not payload.date_fin_contrat or payload.date_fin_contrat<payload.date_effet):
+            raise HTTPException(422,"Échéance CDD obligatoire.")
+        row=db.execute("""INSERT INTO public.mouvements_internes (collaborateur_id,fpr,motif,ancien_matricule,nouveau_matricule,nom_prenoms,ancienne_fonction,nouvelle_fonction,ancien_statut,nouveau_statut,date_effet,date_fin_contrat,auteur)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",(c["id"],ref,motif,c["matricule"],mat,c["nom_prenoms"],c["fonction"],fonction,c["statut"],statut,payload.date_effet,payload.date_fin_contrat,str(user["id"]))).fetchone()
+        db.execute("""UPDATE public.base SET matricule=%s,statut=%s,fonction=%s,fpr=%s WHERE id=%s""",(mat,statut,fonction,ref,c["id"]))
+        if (statut or "").upper()=="CDI" and payload.duree:
+            fin=fin_periode(payload.date_effet,payload.duree)
+            db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,duree_initiale) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",(mat,ref,motif,"PP" if motif=="Nomination au poste" else "PE",payload.date_effet,fin,fin,payload.duree))
+        if motif=="CDD-sation":
+            db.execute("""INSERT INTO public.suivi_pe_pp (matricule,fpr,motif,type_periode,date_debut,date_fin,echeance_initiale,renouvelable)
+            VALUES (%s,%s,%s,'CDD',%s,%s,%s,true)""",(mat,ref,motif,payload.date_effet,payload.date_fin_contrat,payload.date_fin_contrat))
+        return row
+
+def hse_only(user=Depends(get_current_user)):
+    if user.get("role") not in ("hse","admin"):
+        raise HTTPException(403,"Accès HSE réservé.")
+    return user
+
+NOUVELLE_EMBAUCHE = """NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ic.date_embauche IS NOT NULL AND NULLIF(trim(ic.nom_fpr),'') IS NOT NULL"""
+
+@router.get("/sante/visites")
+def visites_embauche(organisme: Literal["OSTIE","FUNHECE"]="OSTIE",user=Depends(hse_only)):
+    with connect() as db:
+        return db.execute(f"""SELECT ic.id,ic.matricule_cnto AS matricule,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms,ic.date_embauche,ic.statut,v.date_visite,v.resultat
+        FROM identification_collaborateur ic
+        LEFT JOIN public.visites_nouvelles_embauches v ON v.identification_id=ic.id
+        WHERE {NOUVELLE_EMBAUCHE} AND translate(upper(trim(ic.statut)),'ÉÈ','EE') = ANY(%s)
+        ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""",(["CDI","CDD"] if organisme=="OSTIE" else ["INTERIMAIRE"],)).fetchall()
+
+class VisiteEmbauche(BaseModel):
+    effectuee: bool
+    resultat: Literal["Apte","Inapte"] | None = None
+
+@router.put("/sante/visites/{identifiant}")
+def enregistrer_visite(identifiant:UUID,payload:VisiteEmbauche,user=Depends(hse_only)):
+    with connect() as db:
+        if not db.execute(f"SELECT 1 FROM identification_collaborateur ic WHERE ic.id=%s AND {NOUVELLE_EMBAUCHE}",(identifiant,)).fetchone():
+            raise HTTPException(404,"Nouvelle embauche introuvable.")
+        db.execute("SELECT id FROM identification_collaborateur WHERE id=%s FOR UPDATE",(identifiant,))
+        if not payload.effectuee:
+            db.execute("DELETE FROM public.visites_nouvelles_embauches WHERE identification_id=%s",(identifiant,))
+            return {"date_visite":None,"resultat":None}
+        return db.execute("""INSERT INTO public.visites_nouvelles_embauches (identification_id,date_visite,resultat,auteur)
+        VALUES (%s,(now() AT TIME ZONE 'Indian/Antananarivo')::date,%s,%s)
+        ON CONFLICT (identification_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur
+        RETURNING date_visite,resultat""",(identifiant,payload.resultat,str(user["id"]))).fetchone()
+
+def beneficiaires_sante(db, organisme):
+    personnes=db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut,to_jsonb(c) AS famille
+        FROM public.base c
+        WHERE c.date_depart IS NULL ORDER BY c.date_embauche DESC NULLS LAST,c.nom_prenoms""").fetchall()
+    suivis=db.execute("SELECT * FROM public.affiliations_sante WHERE organisme=%s",(organisme,)).fetchall()
+    index={(s["collaborateur_id"],s["beneficiaire"]):s for s in suivis}
+    resultat=[]
+    for p in personnes:
+        statut=(p["statut"] or "").strip().upper().replace("É","E")
+        if statut not in (("INTERIMAIRE",) if organisme=="FUNHECE" else ("CDI","CDD")): continue
+        famille=p.pop("famille") or {}
+        membres=[("principal",p["nom_prenoms"],"Collaborateur",None)]
+        if organisme=="ASCOMA":
+            situation=(famille.get("situation_matrimoniale") or "").casefold().replace("é","e")
+            if situation.startswith("marie") and famille.get("nom_conjoint_legitime"):
+                membres.append(("conjoint",famille["nom_conjoint_legitime"],"Conjoint",None))
+            for i in range(1,7):
+                nom=famille.get(f"enfant{i}")
+                naissance=famille.get(f"date_naissance_enfant{i}")
+                if not nom or not naissance: continue
+                try: d=date.fromisoformat(str(naissance)[:10])
+                except ValueError: continue
+                today=date.today()
+                age=today.year-d.year-((today.month,today.day)<(d.month,d.day))
+                if 0<=age<21: membres.append((f"enfant_{i}",nom,"Enfant",age))
+        for cle,nom,lien,age in membres:
+            s=index.get((p["id"],cle),{})
+            resultat.append({**p,"beneficiaire":cle,"nom_beneficiaire":nom,"lien":lien,"age":age,"numero":s.get("numero"),"etat":s.get("etat") or "En attente de remplissage du dossier","date_affiliation":s.get("date_affiliation")})
+    return resultat
+
+@router.get("/sante/affiliations/{organisme}")
+def affiliations_sante(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],user=Depends(hse_only)):
+    with connect() as db: return beneficiaires_sante(db,organisme)
+
+class AffiliationSante(BaseModel):
+    affilie: bool=False
+    numero: str | None=None
+    etat: Literal["En attente de remplissage du dossier","Carte déjà reçue"] | None=None
+
+@router.put("/sante/affiliations/{organisme}/{identifiant}/{beneficiaire}")
+def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:UUID,beneficiaire:str,payload:AffiliationSante,user=Depends(hse_only)):
+    with connect() as db:
+        ensure_parcours_open(db,base_id=identifiant)
+        if not any(r["id"]==identifiant and r["beneficiaire"]==beneficiaire for r in beneficiaires_sante(db,organisme)):
+            raise HTTPException(422,"Bénéficiaire non éligible.")
+        numero=(payload.numero or "").strip() or None
+        if organisme=="ASCOMA" and payload.etat=="Carte déjà reçue" and not numero:
+            raise HTTPException(422,"Numéro ASCOMA obligatoire.")
+        return db.execute("""INSERT INTO public.affiliations_sante (collaborateur_id,organisme,beneficiaire,numero,etat,date_affiliation,auteur)
+        VALUES (%s,%s,%s,%s,%s,CASE WHEN %s THEN CURRENT_DATE END,%s)
+        ON CONFLICT (collaborateur_id,organisme,beneficiaire) DO UPDATE SET numero=EXCLUDED.numero,etat=EXCLUDED.etat,date_affiliation=CASE WHEN EXCLUDED.date_affiliation IS NULL THEN NULL ELSE COALESCE(affiliations_sante.date_affiliation,EXCLUDED.date_affiliation) END,auteur=EXCLUDED.auteur RETURNING *""",(identifiant,organisme,beneficiaire,numero,payload.etat,payload.affilie,str(user["id"]))).fetchone()
+
+
+@router.get("/vision360")
+def vision360(user=Depends(get_current_user)):
+    # Read-only projection; never expose medical details, personal contacts or family names.
+    with connect() as db:
+        own = user.get("role") == "collaborateur"
+        account = db.execute("SELECT matricule FROM utilisateurs WHERE id=%s",(user["id"],)).fetchone()
+        mat = (account or {}).get("matricule") or ""
+        rows = db.execute("""
+            SELECT ic.id, ic.matricule_cnto AS matricule, ic.nom, ic.prenom,
+                   ic.matricule_groupe, ic.date_embauche, ic.statut, ic.nom_fpr,
+                   ic.formation_necessaire, ic.login, ic.mail_cnto AS mail_connecteo,
+                   cf.fonction, cf.direction AS rattachement, cf.pole, cf.niveau,
+                   v.date_visite, v.resultat AS aptitude,
+                   d.ne_pas_creer_outils AS aucun_outil_requis,
+                   b.id AS base_id
+            FROM identification_collaborateur ic
+            LEFT JOIN LATERAL (SELECT fonction,direction,pole,niveau FROM creation_fpr WHERE nom_fpr=ic.nom_fpr ORDER BY created_at DESC LIMIT 1) cf ON true
+            LEFT JOIN public.visites_nouvelles_embauches v ON v.identification_id=ic.id
+            LEFT JOIN dossiers_it d ON d.collaborateur_id=ic.id
+            LEFT JOIN LATERAL (SELECT id FROM public.base WHERE matricule=ic.matricule_cnto ORDER BY id LIMIT 1) b ON true
+            WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND (NOT %s OR ic.matricule_cnto=%s)
+            ORDER BY ic.nom,ic.prenom
+        """,(own,mat)).fetchall()
+        for row in rows:
+            m=row["matricule"]
+            row["formations"]=db.execute("SELECT fpr,formateur,date_debut,date_fin,decision,resultat_formateur,decision_rh,date_affectation,date_resultat,date_validation FROM public.suivi_formation WHERE matricule=%s ORDER BY id DESC",(m,)).fetchall()
+            row["periodes"]=db.execute("""SELECT p.fpr,p.type_periode,p.date_debut,p.date_fin,p.echeance_initiale,p.decision,
+                (SELECT h.cree_le FROM public.historique_pe_pp h WHERE h.suivi_id=p.id AND h.decision=p.decision AND p.decision<>'En cours' ORDER BY h.id DESC LIMIT 1) AS date_validation
+                FROM public.suivi_pe_pp p WHERE p.matricule=%s ORDER BY p.id DESC""",(m,)).fetchall()
+            row["affiliations"]=db.execute("SELECT organisme,etat,date_affiliation FROM public.affiliations_sante WHERE collaborateur_id=%s ORDER BY organisme",(row["base_id"],)).fetchall()
+            row["outils"]=db.execute("""SELECT cat.nom,dio.ticket,dio.statut AS statut_creation,dio.date_debut,dio.date_fin,
+                CASE WHEN roi.statut IS NOT NULL THEN jsonb_build_object('statut',roi.statut,'updated_at',roi.updated_at) END AS retour
+                FROM dossiers_it d JOIN dossier_it_outils dio ON dio.dossier_id=d.id AND dio.actif
+                JOIN catalogue_outils_it cat ON cat.id=dio.outil_id LEFT JOIN retours_outils_it roi ON roi.dossier_outil_id=dio.id WHERE d.collaborateur_id=%s""",(row["id"],)).fetchall()
+            row["retour_mail_connecteo"]=db.execute("SELECT statut,updated_at FROM retours_mail_connecteo WHERE collaborateur_id=%s",(row["id"],)).fetchone()
+        return rows

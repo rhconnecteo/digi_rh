@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Collaborateurs from './Collaborateurs/Collaborateurs'
+import MouvementsInternes from './MouvementsInternes'
 import Formulaire from './Formulaire/Formulaire'
 import ListeFpr from './ListeFpr/ListeFpr'
 import SuiviRecrutement from './SuiviRecrutement/SuiviRecrutement'
@@ -10,6 +11,9 @@ const formTabs = [
   { id: 'formulaire-nouveau-poste', label: 'Nouveau poste', motif: 'Nouveau poste' },
   { id: 'formulaire-rajout', label: 'Rajout', motif: 'Rajout' },
   { id: 'formulaire-remplacement', label: 'Remplacement', motif: 'Remplacement' },
+  { id: 'formulaire-nomination', label: 'Nomination au poste', motif: 'Nomination au poste' },
+  { id: 'formulaire-cdd', label: 'CDD-sation', motif: 'CDD-sation' },
+  { id: 'formulaire-cdi', label: 'CDI-sation', motif: 'CDI-sation' },
 ]
 
 const consultTabs = [
@@ -19,7 +23,7 @@ const consultTabs = [
 ]
 
 function CreationFpr({ user, openPendingTaskRequest = null }) {
-  const availableFormTabs = user.role === 'demandeur' ? formTabs : []
+  const availableFormTabs = user.role === 'demandeur' ? formTabs.slice(0, 3) : ['rh', 'admin'].includes(user.role) ? formTabs.slice(3) : []
   const availableConsultTabs = consultTabs
   const allTabs = [...availableFormTabs, ...availableConsultTabs]
   const activeTabStorageKey = `fpr-active-tab-${user.id}`
@@ -72,7 +76,7 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
   }, [activeTab])
 
   useEffect(() => {
-    if (user.role !== 'demandeur') return undefined
+    if (!['demandeur', 'rh', 'admin'].includes(user.role)) return undefined
 
     const controller = new AbortController()
     async function loadFonctions() {
@@ -265,13 +269,14 @@ function CreationFpr({ user, openPendingTaskRequest = null }) {
         >
           {availableFormTabs.map((tab) => (
             <div key={tab.id} hidden={activeTab !== tab.id}>
-              <Formulaire
+              {user.role === 'demandeur' && <Formulaire
                 onCreated={handleCreated}
                 motifDemande={tab.motif}
                 fonctionOptions={fonctionOptions}
                 isLoadingFunctions={isLoadingFunctions}
                 functionsError={functionsError}
-              />
+              />}
+              {activeTab === tab.id && ['rh','admin'].includes(user.role) && <MouvementsInternes motif={tab.motif} />}
             </div>
           ))}
           {activeTab === 'liste' && (

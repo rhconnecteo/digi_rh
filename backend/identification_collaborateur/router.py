@@ -3,6 +3,7 @@ import os
 from uuid import UUID
 
 import psycopg
+from parcours_guard import ensure_parcours_open
 from fastapi import BackgroundTasks, APIRouter, HTTPException, Query, Request, status
 from psycopg.rows import dict_row
 
@@ -612,11 +613,12 @@ def update_rattachements_batch(
                         SET nom_fpr = %s,
                             matricule_groupe = COALESCE(%s, matricule_groupe),
                             date_embauche = %s,
+                            formation_necessaire = %s,
                             updated_at = NOW()
                         WHERE id = %s
                         RETURNING {SELECT_COLUMNS}
                         """,
-                        (nom_fpr, item.matricule_groupe, item.date_embauche, collaborator["id"]),
+                        (nom_fpr, item.matricule_groupe, item.date_embauche, item.formation_necessaire, collaborator["id"]),
                     ).fetchone()
                     updated_rows.append(updated)
     except HTTPException:
@@ -654,6 +656,7 @@ def update_comptes_batch(
                         item.matricule,
                         user,
                     )
+                    ensure_parcours_open(connection,identification_id=collaborator['id'])
                     _ensure_hiring_closed(connection, collaborator['nom_fpr'])
                     updated = connection.execute(
                         f"""
@@ -789,6 +792,7 @@ def update_rattachement(
                     SET nom_fpr = %s,
                         matricule_groupe = %s,
                         date_embauche = %s,
+                        formation_necessaire = %s,
                         updated_at = NOW()
                     WHERE id = %s
                     RETURNING {SELECT_COLUMNS}
@@ -797,6 +801,7 @@ def update_rattachement(
                         resolved_fpr_name,
                         payload.matricule_groupe,
                         payload.date_embauche,
+                        payload.formation_necessaire,
                         collaborateur_id,
                     ),
                 ).fetchone()
@@ -843,6 +848,7 @@ def update_compte(
                         detail="Collaborateur introuvable.",
                     )
                 _ensure_collaborator_access(connection, user, collaborator)
+                ensure_parcours_open(connection,identification_id=collaborateur_id)
                 _ensure_hiring_closed(connection, collaborator['nom_fpr'])
                 updated = connection.execute(
                     f"""
