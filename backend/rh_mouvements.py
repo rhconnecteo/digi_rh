@@ -5,6 +5,7 @@ from typing import Literal
 from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
+from parcours_guard import ensure_parcours_open
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from auth import get_current_user
@@ -154,6 +155,7 @@ def decision(identifiant: int, payload: Decision, user=Depends(rh_only)):
         row = db.execute("SELECT * FROM public.suivi_pe_pp WHERE id=%s FOR UPDATE",(identifiant,)).fetchone()
         if not row:
             raise HTTPException(404,"Période introuvable.")
+        ensure_parcours_open(db,matricule=row['matricule'])
         if row["decision"] != "En cours":
             raise HTTPException(409,"Période déjà clôturée.")
         fin = row["date_fin"]
@@ -193,6 +195,7 @@ class PeriodeCreate(BaseModel):
 @router.post("/periodes", status_code=201)
 def create_periode(payload: PeriodeCreate, user=Depends(rh_only)):
     with connect() as db:
+        ensure_parcours_open(db,matricule=payload.matricule)
         fpr = db.execute(f"SELECT cf.nom_fpr, cf.type_de_recrutement FROM creation_fpr cf WHERE cf.nom_fpr=%s AND ({ELIGIBLE_FPR})", (payload.fpr,)).fetchone()
         interne=db.execute("SELECT 1 FROM public.mouvements_internes WHERE fpr=%s AND nouveau_matricule=%s AND motif=%s AND upper(trim(nouveau_statut))='CDI'",(payload.fpr,payload.matricule,payload.motif)).fetchone()
         if not interne:
@@ -253,6 +256,7 @@ def formations(user=Depends(formation_access)):
 @router.post("/formations",status_code=201)
 def create_formation(payload:FormationCreate,user=Depends(rh_only)):
     with connect() as db:
+        ensure_parcours_open(db,matricule=payload.matricule)
         trainer=db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE id=%s AND role='formateur' AND is_active AND registration_status='approved'",(payload.formateur_id,)).fetchone()
         if not trainer:
             raise HTTPException(422,"Formateur actif requis.")
@@ -273,6 +277,7 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
         row=db.execute("SELECT * FROM public.suivi_formation WHERE id=%s FOR UPDATE",(identifiant,)).fetchone()
         if not row or (user["role"]=="formateur" and row["formateur_id"]!=user["id"]):
             raise HTTPException(404,"Formation introuvable.")
+        ensure_parcours_open(db,matricule=row['matricule'])
         if row["decision_rh"] or row["decision"]!="En cours":
             raise HTTPException(409,"Formation déjà clôturée.")
         if user["role"]=="formateur":
@@ -289,6 +294,8 @@ def update_formation(identifiant:int,payload:FormationDecision,user=Depends(form
                 raise HTTPException(422,"Dates incohérentes.")
             return db.execute("""UPDATE public.suivi_formation SET date_resultat=now(),resultat_formateur=%s,commentaire_formateur=%s,date_debut=%s,date_fin=%s
             WHERE id=%s RETURNING *""",(payload.decision,payload.commentaire,debut,fin,identifiant)).fetchone()
+        if not row["resultat_formateur"] or row["resultat_formateur"]=="En cours":
+            raise HTTPException(409,"Le résultat du formateur est requis avant la décision RH.")
         if payload.decision in ("En cours","Formation non nécessaire"):
             raise HTTPException(422,"Décision finale requise.")
         return db.execute("""UPDATE public.suivi_formation SET date_validation=now(),decision_rh=%s,commentaire_rh=%s,decision=%s,commentaire=%s
@@ -328,6 +335,7 @@ def appliquer_mouvement(payload:MouvementCreate,user=Depends(rh_only)):
         c=db.execute("SELECT * FROM public.base WHERE id=%s AND date_depart IS NULL FOR UPDATE",(payload.collaborateur_id,)).fetchone()
         if not c:
             raise HTTPException(422,"Collaborateur actif requis.")
+        ensure_parcours_open(db,base_id=payload.collaborateur_id)
         motif=payload.motif
         db.execute("LOCK TABLE public.mouvements_internes IN SHARE ROW EXCLUSIVE MODE")
         ref=reference_mouvement(db,motif,payload.date_effet)
@@ -383,6 +391,7 @@ def enregistrer_visite(identifiant:UUID,payload:VisiteEmbauche,user=Depends(hse_
     with connect() as db:
         if not db.execute(f"SELECT 1 FROM identification_collaborateur ic WHERE ic.id=%s AND {NOUVELLE_EMBAUCHE}",(identifiant,)).fetchone():
             raise HTTPException(404,"Nouvelle embauche introuvable.")
+        db.execute("SELECT id FROM identification_collaborateur WHERE id=%s FOR UPDATE",(identifiant,))
         if not payload.effectuee:
             db.execute("DELETE FROM public.visites_nouvelles_embauches WHERE identification_id=%s",(identifiant,))
             return {"date_visite":None,"resultat":None}
@@ -433,6 +442,7 @@ class AffiliationSante(BaseModel):
 @router.put("/sante/affiliations/{organisme}/{identifiant}/{beneficiaire}")
 def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:UUID,beneficiaire:str,payload:AffiliationSante,user=Depends(hse_only)):
     with connect() as db:
+        ensure_parcours_open(db,base_id=identifiant)
         if not any(r["id"]==identifiant and r["beneficiaire"]==beneficiaire for r in beneficiaires_sante(db,organisme)):
             raise HTTPException(422,"Bénéficiaire non éligible.")
         numero=(payload.numero or "").strip() or None
