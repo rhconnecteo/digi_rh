@@ -1,3 +1,4 @@
+from auth import user_has_authorized_pole, authorized_poles_for_user
 import os
 import calendar
 from datetime import date, timedelta
@@ -235,8 +236,8 @@ def formation_access(user=Depends(get_current_user)):
 def formation_options(user=Depends(rh_only)):
     with connect() as db:
         return {
-            "formateurs":db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall(),
-            "collaborateurs":db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
+            "formateurs":[{"id":t["id"],"nom_prenom":t["nom_prenom"],"poles":authorized_poles_for_user(t)} for t in db.execute("SELECT id,nom_prenom,role,pole FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall()],
+            "collaborateurs":db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,cf.pole,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
             FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
             WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
             AND NOT EXISTS (SELECT 1 FROM public.suivi_formation sf WHERE sf.matricule=ic.matricule_cnto AND sf.fpr=ic.nom_fpr)
@@ -257,12 +258,15 @@ def formations(user=Depends(formation_access)):
 def create_formation(payload:FormationCreate,user=Depends(rh_only)):
     with connect() as db:
         ensure_parcours_open(db,matricule=payload.matricule)
-        trainer=db.execute("SELECT id,nom_prenom FROM utilisateurs WHERE id=%s AND role='formateur' AND is_active AND registration_status='approved'",(payload.formateur_id,)).fetchone()
+        trainer=db.execute("SELECT id,nom_prenom,role,pole FROM utilisateurs WHERE id=%s AND role='formateur' AND is_active AND registration_status='approved'",(payload.formateur_id,)).fetchone()
         if not trainer:
             raise HTTPException(422,"Formateur actif requis.")
-        if not db.execute(f"""SELECT 1 FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
-        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone():
+        candidate=db.execute(f"""SELECT cf.pole FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
+        WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone()
+        if not candidate:
             raise HTTPException(422,"Collaborateur identifié et FPR validée requis.")
+        if not user_has_authorized_pole(trainer,candidate["pole"]):
+            raise HTTPException(422,"Ce formateur n’est pas habilité pour le pôle du collaborateur.")
         db.execute("UPDATE identification_collaborateur SET formation_necessaire=true WHERE matricule_cnto=%s AND nom_fpr=%s",(payload.matricule,payload.fpr))
         row=db.execute("""INSERT INTO public.suivi_formation (matricule,fpr,formateur,formateur_id,date_debut,date_fin)
         VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (matricule,fpr) DO NOTHING RETURNING *""",
