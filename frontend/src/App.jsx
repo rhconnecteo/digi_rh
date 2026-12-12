@@ -33,10 +33,10 @@ const ACTIVE_ITEM_KEY = 'welcome-plus-active-item'
 
 function getAllowedAppItems(role) {
   if (role === 'admin') return appItems
-  if (role === 'hse') return ['Santé']
-  if (role === 'formateur') return ['Formation']
-  if (role === 'manager') return ["Test d'outil et retour"]
-  if (role === 'collaborateur') return ['Collaborateur']
+  if (role === 'hse') return ['Santé', 'Vision 360°']
+  if (role === 'formateur') return ['Formation', 'Vision 360°']
+  if (role === 'manager') return ["Test d'outil et retour", 'Vision 360°']
+  if (role === 'collaborateur') return ['Collaborateur', 'Vision 360°']
   if (role === 'it') return ['Création Outils', 'Vision 360°']
   const items = role === 'rh'
     ? appItems.filter(item => item !== "Test d'outil et retour")
