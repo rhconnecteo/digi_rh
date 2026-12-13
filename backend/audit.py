@@ -52,13 +52,17 @@ def record_event(actor, method, route, status, elapsed):
 
 
 async def audit_middleware(request: Request, call_next):
-    if request.method not in {"POST", "PUT", "PATCH", "DELETE"} or not request.url.path.startswith("/api/"):
+    if request.method not in {"GET", "POST", "PUT", "PATCH", "DELETE"} or not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    if request.method == "GET" and (request.url.path.startswith("/api/audit/") or request.url.path == "/api/auth/me" or request.url.path.startswith("/api/notifications")):
         return await call_next(request)
     actor = None
     try:
         actor = await run_in_threadpool(get_current_user, request)
     except HTTPException:
         pass
+    except Exception:
+        logger.exception("Impossible d’identifier l’auteur de la requête")
     started = time.monotonic()
     status = 500
     try:
