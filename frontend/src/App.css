@@ -121,3 +121,22 @@
 .app-shell [class$="-eyebrow"],.app-shell .brand-caption{display:none!important}
 
 .welcome-session-start{min-height:100svh;display:grid;place-items:center;background:var(--bg,#eef2f8)}.welcome-session-start span{width:30px;height:30px;border:3px solid #0b7a5e22;border-top-color:#0b7a5e;border-radius:50%;animation:welcome-session-spin .75s linear infinite;opacity:0;animation-delay:.25s;animation-fill-mode:forwards}@keyframes welcome-session-spin{from{opacity:1;transform:rotate(0)}to{opacity:1;transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.welcome-session-start span{animation:none;opacity:1}}
+
+/* Socle Clay Soft commun à tous les espaces connectés. */
+.app-shell{--clay-surface:var(--surface,#f5f7fb);--clay-shadow:5px 5px 14px #203c5410,-4px -4px 12px #ffffff80;--clay-radius:18px;background:var(--bg,#eef2f8)}
+.app-shell :is(.workspace-section-nav,.fpr-profile-dialog,.audit-journal){border-radius:var(--clay-radius);box-shadow:var(--clay-shadow)}
+.app-shell :is(main,section) :is([class$="-card"],[class$="-panel"],[class$="-table-wrap"]){border-radius:var(--clay-radius)}
+.app-shell :is(main,section) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea){border-radius:10px}
+.app-shell :is(main,section) :is(input,select,textarea,button):focus-visible{outline:2px solid #0b7a5e;outline-offset:2px}
+.app-shell .workspace-section-tab{border-radius:10px}
+.app-shell .workspace-section-tab.active{box-shadow:inset 2px 2px 5px #0b7a5e12}
+.audit-journal{padding:16px;min-width:0;border:1px solid #94a3b833;background:var(--clay-surface)}
+.audit-journal header,.audit-journal footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.audit-journal h3{font-family:Fraunces,Georgia,serif;font-size:24px;margin:0}.audit-journal h3 em{color:#0b7a5e}
+.audit-journal p{font-size:12px}.audit-table-wrap{overflow:auto;margin:14px 0;border:1px solid #94a3b833;border-radius:14px}
+.audit-journal table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.audit-journal th,.audit-journal td{padding:10px;border-bottom:1px solid #94a3b833;overflow-wrap:anywhere}
+.audit-journal th{background:#94a3b81a;white-space:nowrap}
+.audit-journal button{border:1px solid #0b7a5e55;border-radius:10px;padding:8px 12px;background:#0b7a5e12;color:inherit;cursor:pointer}
+.audit-journal button:disabled{opacity:.4;cursor:default}
+.audit-status{display:inline-block;border-radius:20px;padding:4px 8px;white-space:nowrap;font-weight:600}.audit-status.ok{background:#0b7a5e18;color:#0b7a5e}.audit-status.bad{background:#dc262618;color:#dc2626}
