@@ -520,7 +520,7 @@ def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:U
 
 @router.get("/vision360")
 def vision360(user=Depends(get_current_user)):
-    # Read-only projection; never expose medical details, personal contacts or family names.
+    # Personal and family details are restricted to HSE.
     with connect() as db:
         own = user.get("role") == "collaborateur"
         account = db.execute("SELECT matricule FROM utilisateurs WHERE id=%s",(user["id"],)).fetchone()
@@ -542,6 +542,10 @@ def vision360(user=Depends(get_current_user)):
             ORDER BY ic.nom,ic.prenom
         """,(own,mat)).fetchall()
         for row in rows:
+            if user.get("role") == "hse":
+                fields = ["sexe","date_naissance","lieu_naissance","cin","date_cin","lieu_delivrance_cin","adresse_actuelle","numero_perso","mail_perso","situation_matrimoniale","nom_conjoint","date_mariage","cnaps","personne_urgence","contact_urgence"]
+                fields += [f"{prefix}_{i}" for i in range(1,7) for prefix in ("enfant","date_naissance_enfant","sexe_enfant")]
+                row["identification_hse"] = db.execute("SELECT "+",".join(fields)+" FROM identification_collaborateur WHERE id=%s",(row["id"],)).fetchone()
             m=row["matricule"]
             row["formations"]=db.execute("SELECT fpr,formateur,date_debut,date_fin,decision,resultat_formateur,decision_rh,date_affectation,date_resultat,date_validation FROM public.suivi_formation WHERE matricule=%s ORDER BY id DESC",(m,)).fetchall()
             row["periodes"]=db.execute("""SELECT p.fpr,p.type_periode,p.date_debut,p.date_fin,p.echeance_initiale,p.decision,
