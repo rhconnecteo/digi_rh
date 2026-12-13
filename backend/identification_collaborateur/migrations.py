@@ -28,3 +28,5 @@ def ensure_identification_collaborateur_schema(database_url: str) -> None:
                 ADD COLUMN IF NOT EXISTS autre_dialecte TEXT
                 """
             )
+
+            connection.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS login_session TEXT")
