@@ -1426,6 +1426,7 @@ function Collaborateurs({
                   const checked = hroSelectedIds.includes(item.id)
                   return (
                     <div className="collaborator-bulk-row collaborator-hro-row" key={item.id}>
+                      <div className="hro-person-panel">
                       <label className="collaborator-bulk-check">
                         <input
                           type="checkbox"
@@ -1441,6 +1442,20 @@ function Collaborateurs({
                           <small>{item.matricule_cnto}{item.nom_fpr ? ` · ${item.nom_fpr}` : ' · sans FPR'}</small>
                         </span>
                       </label>
+                      <div className="hro-person-needs">
+                        <span className="hro-needs-caption">Accès YAS requis</span>
+                        {[{key:'loginYasBesoin',label:'Login YAS'},{key:'mailYasBesoin',label:'Mail YAS'}].map(need => (
+                          <label key={need.key} className={`hro-need-chip ${account[need.key]?'is-needed':''}`}>
+                            <input type="checkbox" checked={Boolean(account[need.key])} onChange={e=>{
+                              const checked=e.target.checked
+                              setHroAccountValues(current=>({...current,[item.id]:{...account,...current[item.id],[need.key]:checked}}))
+                              setHroSelectedIds(current=>current.includes(item.id)?current:[...current,item.id])
+                            }} />
+                            <span>{need.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      </div>
                       {[
                         {key:'loginSession', label:'Login session', placeholder:'Identifiant session'},
                         {key:'mailCnto', label:'Mail CONNECTEO', required:true, email:true, placeholder:'prenom.nom@connecteo'},
@@ -1457,7 +1472,7 @@ function Collaborateurs({
                         return <div className="hro-compact-field" key={field.key}>
                           <div className="hro-field-heading">
                             <label htmlFor={`hro-${item.id}-${field.key}`}>{field.label}{field.required && <span className="hro-required"> *</span>}</label>
-                            {field.need && <label className="hro-need-toggle"><input type="checkbox" checked={needed} onChange={e=>update(field.need,e.target.checked)} /><span>Nécessaire</span></label>}
+                            
                           </div>
                           <input id={`hro-${item.id}-${field.key}`} type={field.email?'email':'text'} value={account[field.key] || ''} disabled={!needed} placeholder={needed?field.placeholder:'Non nécessaire'} onChange={e=>update(field.key,e.target.value)} />
                           <span className={`hro-field-status hro-status-${state}`}>{!needed?'Non nécessaire':filled?'Renseigné':field.required?'Obligatoire':field.need?'En attente':'À renseigner'}</span>
