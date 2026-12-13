@@ -45,6 +45,8 @@ class IdentificationCollaborateurRequest(BaseModel):
     sexe: str | None = Field(default=None, pattern=r"^[MF]$")
     nom: str = Field(min_length=1)
     prenom: str | None = None
+    login_yas_besoin: bool | None = None
+    mail_yas_besoin: bool | None = None
     login_session: str | None = None
     login: str | None = None
     mail_cnto: str | None = None
@@ -238,6 +240,8 @@ class RattachementCollaborateurBatchRequest(BaseModel):
 class CompteCollaborateurRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
+    login_yas_besoin: bool | None = None
+    mail_yas_besoin: bool | None = None
     login_session: str | None = None
     login: str | None = None
     mail_yas: str | None = None
@@ -267,6 +271,8 @@ class CompteCollaborateurBatchItem(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     matricule: str = Field(min_length=1)
+    login_yas_besoin: bool | None = None
+    mail_yas_besoin: bool | None = None
     login_session: str | None = None
     login: str | None = None
     mail_yas: str | None = None
@@ -320,6 +326,8 @@ class IdentificationCollaborateurLieResponse(BaseModel):
     nom: str | None = None
     prenom: str | None = None
     fonction: str | None = None
+    login_yas_besoin: bool | None = None
+    mail_yas_besoin: bool | None = None
     login_session: str | None = None
     login: str | None = None
     mail_cnto: str | None = None
