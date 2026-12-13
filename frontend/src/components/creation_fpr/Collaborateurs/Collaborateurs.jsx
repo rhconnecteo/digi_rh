@@ -1536,6 +1536,7 @@ function Collaborateurs({
             <button className="collaborator-refresh" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={isLoadingCollaborators}>
               ↻ Actualiser
             </button>
+          {['rh','hrbp'].includes(user?.role)&&<a className="collaborator-refresh" style={{display:'inline-flex',alignItems:'center',gap:7,textDecoration:'none'}} href={'/api/identification-collaborateur/export/xlsx'+(selectedFpr?'?nom_fpr='+encodeURIComponent(selectedFpr.nom_fpr):'')} download="collaborateurs_lies.xlsx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Exporter Excel</a>}
           </div>
           <div className="collaborators-table-wrap">
             <table className="collaborators-table">
