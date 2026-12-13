@@ -284,8 +284,8 @@ function Collaborateurs({
       ? pendingTaskRequest.action
       : suppliedFprs === undefined ? 'collaborateur' : 'liste'
   ))
-  const activeSection = user?.role === 'collaborateur' ? 'collaborateur' : ['hrbp','hro'].includes(savedSection) && user?.role !== 'rh' ? 'liste' : savedSection
-  useEffect(()=>{if(['hrbp','hro'].includes(pendingTaskRequest?.action) && user?.role==='rh') setActiveSection(pendingTaskRequest.action)},[pendingTaskRequest,user?.role,setActiveSection])
+  const activeSection = user?.role === 'collaborateur' ? 'collaborateur' : ['hrbp','hro'].includes(savedSection) && !['rh','hrbp','hro'].includes(user?.role) ? 'liste' : savedSection
+  useEffect(()=>{if(['hrbp','hro'].includes(pendingTaskRequest?.action) && ['rh','hrbp','hro'].includes(user?.role)) setActiveSection(pendingTaskRequest.action)},[pendingTaskRequest,user?.role,setActiveSection])
   const [activeCollaboratorSection, setActiveCollaboratorSection] = useSessionState(`collaborator-detail:${user?.id}`,'info')
   const [hrbpFormation, setHrbpFormation] = useState({})
   const [hrbpSelectedIds, setHrbpSelectedIds] = useState([])
@@ -308,7 +308,7 @@ function Collaborateurs({
 
   const [closedHiringNames, setClosedHiringNames] = useState([])
   useEffect(() => {
-    if (user?.role !== 'rh') return
+    if (!['rh','hrbp','hro'].includes(user?.role)) return
     const controller = new AbortController()
     fetch('/api/recrutement', {signal:controller.signal, cache:'no-store'})
       .then(async response => {
@@ -323,7 +323,7 @@ function Collaborateurs({
   const selectedFprId = suppliedSelectedFprId ?? loadedSelectedFprId
   const isStandalone = suppliedFprs === undefined
   const isSelfService = user?.role === 'collaborateur'
-  const isRh = user?.role === 'rh'
+  const isRh = ['rh','hrbp','hro'].includes(user?.role)
   const isLoadingFprs = suppliedIsLoadingFprs ?? isLoadingFprsLocal
   const selectedFpr = fprs.find((fpr) => fpr.id === selectedFprId)
   const embeddedFprName = isStandalone ? '' : selectedFpr?.nom_fpr ?? ''
@@ -811,8 +811,8 @@ function Collaborateurs({
   async function handleSubmit(event) {
     event.preventDefault()
     if (isSubmitting) return
-    if (['hrbp', 'hro'].includes(activeSection) && !isRh) {
-      setError('Les étapes HRBP et HRO sont réservées au compte RH.')
+    if (['hrbp', 'hro'].includes(activeSection) && (!isRh || (user?.role === 'hro' && activeSection === 'hrbp'))) {
+      setError('Votre rôle ne permet pas de modifier cette étape.')
       return
     }
     if (isSelfService && activeSection !== 'collaborateur') {
@@ -1085,7 +1085,7 @@ function Collaborateurs({
             {sections
               .filter((section) =>
                 (!isSelfService || section.id === 'collaborateur')
-                && (isRh || !['hrbp', 'hro'].includes(section.id)),
+                && (isRh || !['hrbp', 'hro'].includes(section.id)) && (user?.role !== 'hro' || section.id !== 'hrbp'),
               )
               .map((section) => {
               const status = sectionStatus[section.id]
