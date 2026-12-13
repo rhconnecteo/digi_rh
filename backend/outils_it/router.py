@@ -75,6 +75,7 @@ def list_it_collaborators(user: CurrentUser) -> list[CollaborateurOutilsITRespon
                 """
                 SELECT
                     ic.id AS collaborateur_id,
+                    EXISTS (SELECT 1 FROM public.visites_nouvelles_embauches v WHERE v.identification_id=ic.id AND v.resultat='Inapte') AS inapte,
                     ic.matricule_cnto AS matricule,
                     ic.nom,
                     ic.prenom,
@@ -126,6 +127,7 @@ def list_it_collaborators(user: CurrentUser) -> list[CollaborateurOutilsITRespon
         if collaborator is None:
             collaborator = {
                 "id": collaborator_id,
+                "inapte": row["inapte"],
                 "matricule": row["matricule"],
                 "nom": row["nom"],
                 "prenom": row["prenom"],
