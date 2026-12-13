@@ -495,9 +495,8 @@ class AffiliationSante(BaseModel):
 @router.put("/sante/affiliations/{organisme}/{identifiant}/{beneficiaire}")
 def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:UUID,beneficiaire:str,payload:AffiliationSante,user=Depends(hse_only)):
     with connect() as db:
-        if organisme == "ASCOMA":
-            ensure_parcours_open(db,identification_id=identifiant)
-        else:
+        # ASCOMA is a social protection record, independent of onboarding aptitude.
+        if organisme != "ASCOMA":
             ensure_parcours_open(db,base_id=identifiant)
         if not any(r["id"]==identifiant and r["beneficiaire"]==beneficiaire for r in beneficiaires_sante(db,organisme)):
             raise HTTPException(422,"Bénéficiaire non éligible.")
