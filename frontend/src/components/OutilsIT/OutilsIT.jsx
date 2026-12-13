@@ -71,6 +71,8 @@ function OutilsIT() {
   const [selectedId, setSelectedId] = useState('')
   const [isDossierDialogOpen, setIsDossierDialogOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [dossierFilter,setDossierFilter]=useState('')
+  const [resultFilter,setResultFilter]=useState('')
   const [page,setPage]=useState(1)
   const [dashboardPage,setDashboardPage]=useState(1)
   const [formState, setFormState] = useState(null)
@@ -121,20 +123,20 @@ function OutilsIT() {
     setFormState({ ...dossierForm, ...patch })
   }
 
+  const dossierStatus = item => item.inapte ? 'Inapte' : item.dossier?.etat || 'En cours'
+  const resultStatus = item => item.inapte ? '—' : item.dossier?.statut_suivi || 'En cours'
   const filteredCollaborators = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('fr')
-    if (!query) return collaborators
-    return collaborators.filter((item) => (
-      [item.matricule, item.nom, item.prenom, item.login, item.mail_cnto]
-        .some((value) => String(value || '').toLocaleLowerCase('fr').includes(query))
-    ))
-  }, [collaborators, search])
-
-  useEffect(()=>setPage(1),[search])
+    return collaborators.filter(item =>
+      (!dossierFilter || dossierStatus(item) === dossierFilter) &&
+      (!resultFilter || resultStatus(item) === resultFilter) &&
+      (!query || [item.matricule,item.nom,item.prenom,item.login,item.mail_cnto].some(v=>String(v||'').toLocaleLowerCase('fr').includes(query))))
+  }, [collaborators,search,dossierFilter,resultFilter])
+  useEffect(()=>{setPage(1);setDashboardPage(1)},[search,dossierFilter,resultFilter])
   const currentPage=Math.min(page,Math.max(1,Math.ceil(filteredCollaborators.length/10)))
   const pageRows=filteredCollaborators.slice((currentPage-1)*10,currentPage*10)
-  const currentDashboardPage=Math.min(dashboardPage,Math.max(1,Math.ceil(collaborators.length/10)))
-
+  const currentDashboardPage=Math.min(dashboardPage,Math.max(1,Math.ceil(filteredCollaborators.length/10)))
+  const filters = <div className="outils-it-list-toolbar" style={{display:'flex',flexWrap:'wrap',gap:12,alignItems:'end'}}><label>État du dossier<select value={dossierFilter} onChange={e=>setDossierFilter(e.target.value)}><option value="">Tous les dossiers</option>{['Inapte','En cours','Terminé'].map(v=><option key={v}>{v}</option>)}</select></label><label>Résultat<select value={resultFilter} onChange={e=>setResultFilter(e.target.value)}><option value="">Tous les résultats</option>{['En cours','Respecté','Non respecté'].map(v=><option key={v}>{v}</option>)}</select></label><button type="button" onClick={()=>{setDossierFilter('');setResultFilter('');setSearch('')}}>Réinitialiser</button></div>
   const dossiers = useMemo(
     () => collaborators.filter((item) => item.dossier),
     [collaborators],
@@ -148,10 +150,10 @@ function OutilsIT() {
       const deadline = toolDeadline(item.date_embauche)
       const late = Boolean(deadline && deadline < today())
       const completed = item.dossier?.ne_pas_creer_outils || (rows.length > 0 && rows.every(t => t.statut === 'Terminé'))
-      people[completed ? 0 : late ? 2 : rows.length ? 1 : 3]++
+      people[completed ? 0 : rows.length ? 1 : 3]++
       if (!item.dossier?.ne_pas_creer_outils && deadline) {
         const finished = rows.length > 0 && rows.every(t => t.statut === 'Terminé' && t.date_fin)
-        compliance[!finished ? 2 : rows.some(t => t.date_fin > deadline) ? 1 : 0]++
+        compliance[item.dossier?.statut_suivi === "Respecté" ? 0 : item.dossier?.statut_suivi === "Non respecté" ? 1 : 2]++
       }
       for (const t of rows) {const limit=toolDeadline(t.date_debut,5);const overdue=limit && (t.date_fin || today())>limit;tools[overdue ? 2 : t.statut === 'Terminé' ? 0 : t.date_debut ? 1 : 3]++}
       const month = item.date_embauche?.slice(0,7) || 'Sans date'
@@ -410,6 +412,7 @@ function OutilsIT() {
                 />
               </label>
             </div>
+            {filters}
             <div className="outils-it-table-wrap">
               <table className="outils-it-table">
                 <thead>
@@ -420,7 +423,7 @@ function OutilsIT() {
                     <th>Date d’embauche</th>
                     <th>Login</th>
                     <th>E-mail Connecteo</th>
-                    <th>Dossier</th>
+                    <th>Dossier</th><th>Résultat</th>
                     <th />
                   </tr>
                 </thead>
@@ -439,9 +442,10 @@ function OutilsIT() {
                             {item.dossier?.etat || "En attente d’attribution"}
                           </span>
                         ) : (
-                          <span className="outils-it-status is-new">Dossier à initialiser</span>
+                          <span className="outils-it-status is-new">En cours</span>
                         )}
                       </td>
+                      <td><span className={`outils-it-status ${resultStatus(item)==='Respecté'?'is-done':resultStatus(item)==='Non respecté'?'is-late':''}`}>{resultStatus(item)}</span></td>
                       <td>
                         <button
                           className="outils-it-open-button"
@@ -455,7 +459,7 @@ function OutilsIT() {
                   ))}
                   {!filteredCollaborators.length && (
                     <tr>
-                      <td className="outils-it-table-empty" colSpan="8">
+                      <td className="outils-it-table-empty" colSpan="9">
                         {collaborators.length
                           ? 'Aucun résultat pour cette recherche.'
                           : 'Aucun collaborateur n’est disponible.'}
@@ -464,7 +468,7 @@ function OutilsIT() {
                   )}
                 </tbody>
               </table>
-          <Pagination total={collaborators.length} page={currentDashboardPage} onChange={setDashboardPage}/>
+          <Pagination total={filteredCollaborators.length} page={currentDashboardPage} onChange={setDashboardPage}/>
             </div>
           </section>
 
@@ -652,7 +656,7 @@ function OutilsIT() {
             <MetricCard label="Collaborateurs concernés" value={metrics.total} />
             <MetricCard label="Création en cours" value={metrics.people[1]} />
             <MetricCard label="Dossiers finalisés" value={metrics.people[0]} />
-            <MetricCard label="Délai dépassé" value={metrics.people[2]} isWarning />
+            <MetricCard label="Dossiers non respectés" value={metrics.compliance[1]} isWarning />
             <MetricCard label="En attente d’attribution" value={metrics.people[3]} />
           </div>
           <ITCharts metrics={metrics} />
@@ -680,7 +684,7 @@ function OutilsIT() {
                   </tr>
                 </thead>
                 <tbody>
-                  {collaborators.slice((currentDashboardPage-1)*10,currentDashboardPage*10).map((item) => (
+                  {filteredCollaborators.slice((currentDashboardPage-1)*10,currentDashboardPage*10).map((item) => (
                     <tr key={item.id}>
                       <td>{item.matricule || '—'}</td>
                       <td>{displayName(item)}</td>
@@ -691,10 +695,10 @@ function OutilsIT() {
                       <td>{(item.dossier?.outils || []).filter(tool=>tool.statut==='Terminé').length}/{item.dossier?.outils?.length || 0}</td>
                       <td>
                         <span className={`outils-it-status ${item.dossier?.etat === 'Terminé' ? 'is-done' : ''}`}>
-                          {item.inapte ? 'Inapte' : item.dossier?.etat || "À démarrer"}
+                          {dossierStatus(item)}
                         </span>
                       </td>
-                      <td><span className={`outils-it-status ${item.dossier?.statut_suivi==='Respecté'?'is-done':item.dossier?.statut_suivi==='Non respecté'?'is-late':''}`}>{item.inapte ? 'Inapte' : item.dossier?.statut_suivi || (toolDeadline(item.date_embauche) && toolDeadline(item.date_embauche) < today() ? "Non respecté" : "À démarrer")}</span></td>
+                      <td><span className={`outils-it-status ${item.dossier?.statut_suivi==='Respecté'?'is-done':item.dossier?.statut_suivi==='Non respecté'?'is-late':''}`}>{resultStatus(item)}</span></td>
                       <td>
                         <button className="outils-it-link-button" type="button" onClick={() => openDossier(item)}>
                           Ouvrir
@@ -702,7 +706,7 @@ function OutilsIT() {
                       </td>
                     </tr>
                   ))}
-                  {!collaborators.length && (
+                  {!filteredCollaborators.length && (
                     <tr><td className="outils-it-table-empty" colSpan="10">Aucun dossier IT n’a encore été créé.</td></tr>
                   )}
                 </tbody>
