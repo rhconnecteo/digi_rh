@@ -143,6 +143,7 @@ function OutilsIT() {
   const metrics = useMemo(() => {
     const people = [0,0,0,0], tools = [0,0,0,0], compliance = [0,0,0], months = {}
     for (const item of collaborators) {
+      if (item.inapte) continue
       const rows = item.dossier?.outils || []
       const deadline = toolDeadline(item.date_embauche)
       const late = Boolean(deadline && deadline < today())
@@ -182,7 +183,7 @@ function OutilsIT() {
 
   async function saveDossier(event) {
     event.preventDefault()
-    if (!selectedCollaborator) {
+    if (!selectedCollaborator || selectedCollaborator.inapte) {
       setError('Sélectionnez un collaborateur avant d’enregistrer.')
       return
     }
@@ -330,6 +331,7 @@ function OutilsIT() {
   }
 
   function openDossier(collaborator) {
+    if (collaborator.inapte) return
     setSelectedId(collaborator.id)
     setFormState(null)
     setIsDossierDialogOpen(true)
@@ -432,7 +434,7 @@ function OutilsIT() {
                       <td>{item.login || '—'}</td>
                       <td>{item.mail_cnto || '—'}</td>
                       <td>
-                        {item.dossier ? (
+                        {item.inapte ? <span className="outils-it-status is-late">Inapte</span> : item.dossier ? (
                           <span className={`outils-it-status ${item.dossier?.etat === 'Terminé' ? 'is-done' : ''}`}>
                             {item.dossier?.etat || "En attente d’attribution"}
                           </span>
@@ -444,7 +446,7 @@ function OutilsIT() {
                         <button
                           className="outils-it-open-button"
                           type="button"
-                          onClick={() => openDossier(item)}
+                          disabled={item.inapte} onClick={() => openDossier(item)}
                         >
                           Gérer les outils
                         </button>
@@ -689,10 +691,10 @@ function OutilsIT() {
                       <td>{(item.dossier?.outils || []).filter(tool=>tool.statut==='Terminé').length}/{item.dossier?.outils?.length || 0}</td>
                       <td>
                         <span className={`outils-it-status ${item.dossier?.etat === 'Terminé' ? 'is-done' : ''}`}>
-                          {item.dossier?.etat || "À démarrer"}
+                          {item.inapte ? 'Inapte' : item.dossier?.etat || "À démarrer"}
                         </span>
                       </td>
-                      <td><span className={`outils-it-status ${item.dossier?.statut_suivi==='Respecté'?'is-done':item.dossier?.statut_suivi==='Non respecté'?'is-late':''}`}>{item.dossier?.statut_suivi || (toolDeadline(item.date_embauche) && toolDeadline(item.date_embauche) < today() ? "Non respecté" : "À démarrer")}</span></td>
+                      <td><span className={`outils-it-status ${item.dossier?.statut_suivi==='Respecté'?'is-done':item.dossier?.statut_suivi==='Non respecté'?'is-late':''}`}>{item.inapte ? 'Inapte' : item.dossier?.statut_suivi || (toolDeadline(item.date_embauche) && toolDeadline(item.date_embauche) < today() ? "Non respecté" : "À démarrer")}</span></td>
                       <td>
                         <button className="outils-it-link-button" type="button" onClick={() => openDossier(item)}>
                           Ouvrir
