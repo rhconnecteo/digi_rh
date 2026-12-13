@@ -1388,7 +1388,7 @@ function Collaborateurs({
           hidden={activeSection !== 'hro'}
         >
           <div className="collaborator-step-help">
-            Le mail CONNECTEO et le login peuvent être enregistrés séparément. Vous pouvez compléter les informations ultérieurement.
+            Mail CONNECTEO obligatoire pour finaliser. Activez « Nécessaire » uniquement pour les comptes YAS requis. Les comptes en attente peuvent être complétés ultérieurement.
           </div>
           <div className="collaborator-bulk-toolbar">
             <div className="collaborator-mode-switch" role="group" aria-label="Mode de saisie HRO">
@@ -1441,68 +1441,28 @@ function Collaborateurs({
                           <small>{item.matricule_cnto}{item.nom_fpr ? ` · ${item.nom_fpr}` : ' · sans FPR'}</small>
                         </span>
                       </label>
-                      <label className="collaborator-field">
-                        <span>Login session <small>(facultatif)</small></span>
-                        <input value={account.loginSession || ""} onChange={event => { setHroAccountValues(current => ({...current, [item.id]: {...account, loginSession: event.target.value}})); setHroSelectedIds(current => current.includes(item.id) ? current : [...current, item.id]) }} />
-                      </label>
-                      <label className="collaborator-field">
-                        <span>
-                          Login YAS <small>(selon besoin)</small>
-                          <input type="checkbox" aria-label="Login YAS nécessaire" checked={Boolean(account.loginYasBesoin)} onChange={e=>{setHroAccountValues(c=>({...c,[item.id]:{...account,loginYasBesoin:e.target.checked}}));setHroSelectedIds(c=>c.includes(item.id)?c:[...c,item.id])}} />
-                        </span>
-                        <input
-                          value={account.login}
-                          
-                          onChange={(event) => {
-                            setHroAccountValues((current) => ({
-                              ...current,
-                              [item.id]: { ...account, login: event.target.value },
-                            }))
-                            if (hasValue(event.target.value)) {
-                              setHroSelectedIds((current) =>
-                                current.includes(item.id) ? current : [...current, item.id],
-                              )
-                            }
-                          }}
-                        />
-                      </label>
-                      <label className="collaborator-field">
-                        <span>Mail YAS <small>(selon besoin)</small></span>
-                        <input type="checkbox" aria-label="Mail YAS nécessaire" checked={Boolean(account.mailYasBesoin)} onChange={e=>{setHroAccountValues(c=>({...c,[item.id]:{...account,mailYasBesoin:e.target.checked}}));setHroSelectedIds(c=>c.includes(item.id)?c:[...c,item.id])}} />
-                        <input
-                          type="email"
-                          value={account.mailYas}
-                          onChange={(event) => {
-                            setHroAccountValues((current) => ({
-                              ...current,
-                              [item.id]: { ...account, mailYas: event.target.value },
-                            }))
-                            if (hasValue(event.target.value)) {
-                              setHroSelectedIds((current) =>
-                                current.includes(item.id) ? current : [...current, item.id],
-                              )
-                            }
-                          }}
-                        />
-                      </label>
-                      <label className="collaborator-field">
-                        <span>Mail Connecteo <small>(facultatif)</small></span>
-                        <input
-                          type="email"
-                          value={account.mailCnto}
-                          onChange={(event) => {
-                            setHroAccountValues((current) => ({
-                              ...current,
-                              [item.id]: { ...account, mailCnto: event.target.value },
-                            }))
-                            if (hasValue(event.target.value)) {
-                              setHroSelectedIds((current) =>
-                                current.includes(item.id) ? current : [...current, item.id],
-                              )
-                            }
-                          }}
-                        />
-                      </label>
+                      {[
+                        {key:'loginSession', label:'Login session', placeholder:'Identifiant session'},
+                        {key:'mailCnto', label:'Mail CONNECTEO', required:true, email:true, placeholder:'prenom.nom@connecteo'},
+                        {key:'login', label:'Login YAS', need:'loginYasBesoin', placeholder:'Identifiant YAS'},
+                        {key:'mailYas', label:'Mail YAS', need:'mailYasBesoin', email:true, placeholder:'Adresse YAS'},
+                      ].map(field => {
+                        const needed = !field.need || Boolean(account[field.need])
+                        const filled = hasValue(account[field.key]) && (!field.email || isValidEmail(account[field.key]))
+                        const state = !needed ? 'neutral' : filled ? 'done' : 'pending'
+                        const update = (key,value) => {
+                          setHroAccountValues(current => ({...current,[item.id]:{...account,...current[item.id],[key]:value}}))
+                          setHroSelectedIds(current => current.includes(item.id) ? current : [...current,item.id])
+                        }
+                        return <div className="hro-compact-field" key={field.key}>
+                          <div className="hro-field-heading">
+                            <label htmlFor={`hro-${item.id}-${field.key}`}>{field.label}{field.required && <span className="hro-required"> *</span>}</label>
+                            {field.need && <label className="hro-need-toggle"><input type="checkbox" checked={needed} onChange={e=>update(field.need,e.target.checked)} /><span>Nécessaire</span></label>}
+                          </div>
+                          <input id={`hro-${item.id}-${field.key}`} type={field.email?'email':'text'} value={account[field.key] || ''} disabled={!needed} placeholder={needed?field.placeholder:'Non nécessaire'} onChange={e=>update(field.key,e.target.value)} />
+                          <span className={`hro-field-status hro-status-${state}`}>{!needed?'Non nécessaire':filled?'Renseigné':field.required?'Obligatoire':field.need?'En attente':'À renseigner'}</span>
+                        </div>
+                      })}
                     </div>
                   )
                 })}
