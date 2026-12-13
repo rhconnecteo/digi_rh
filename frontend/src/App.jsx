@@ -16,6 +16,7 @@ import { enableUiSound, playUiSound } from './uiFeedback'
 import SuiviPeriodes from './components/SuiviPeriodes'
 import SuiviFormation from './components/SuiviFormation'
 import Sante from './components/Sante'
+import AuditJournal from './components/AuditJournal'
 import './App.css'
 
 const appItems = [
@@ -32,7 +33,7 @@ const appItems = [
 const ACTIVE_ITEM_KEY = 'welcome-plus-active-item'
 
 function getAllowedAppItems(role) {
-  if (role === 'admin') return appItems
+  if (role === 'admin') return [...appItems, 'Audit']
   if (role === 'hse') return ['Santé', 'Vision 360°']
   if (role === 'formateur') return ['Formation', 'Vision 360°']
   if (role === 'manager') return ["Test d'outil et retour", 'Vision 360°']
@@ -54,7 +55,7 @@ function App() {
     } catch {
       savedItem = null
     }
-    return appItems.includes(savedItem) ? savedItem : 'Création FPR'
+    return [...appItems,'Audit'].includes(savedItem) ? savedItem : 'Création FPR'
   })
   const [user, setUser] = useState(null)
   const [sessionError, setSessionError] = useState('')
@@ -235,7 +236,9 @@ function App() {
           }}
         />
       )}
-      {visibleActiveItem === 'Création FPR' ? (
+      {visibleActiveItem === 'Audit' && user.role === 'admin' ? (
+        <main className="audit-workspace"><AuditJournal /></main>
+      ) : visibleActiveItem === 'Création FPR' ? (
         <CreationFpr
           key={pendingFprTaskRequest?.requestId ?? 'default'}
           user={user}
