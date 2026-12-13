@@ -233,20 +233,22 @@ class FormationDecision(BaseModel):
     date_fin: date | None = None
 
 def formation_access(user=Depends(get_current_user)):
-    if user.get("role") not in ("rh","admin","formateur"):
+    if user.get("role") not in ("rh","hrbp","admin","formateur"):
         raise HTTPException(403,"Accès interdit.")
     return user
 
 @router.get("/formations/options")
-def formation_options(user=Depends(rh_only)):
+def formation_options(user=Depends(formation_access)):
+    if user["role"] == "formateur":
+        raise HTTPException(403,"Affectation réservée aux RH et HRBP.")
     with connect() as db:
         return {
             "formateurs":[{"id":t["id"],"nom_prenom":t["nom_prenom"],"poles":authorized_poles_for_user(t)} for t in db.execute("SELECT id,nom_prenom,role,pole FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall()],
-            "collaborateurs":db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,cf.pole,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
+            "collaborateurs":[c for c in db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,cf.pole,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
             FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
             WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
             AND NOT EXISTS (SELECT 1 FROM public.suivi_formation sf WHERE sf.matricule=ic.matricule_cnto AND sf.fpr=ic.nom_fpr)
-            ORDER BY nom_prenoms""").fetchall()
+            ORDER BY nom_prenoms""").fetchall() if user_has_authorized_pole(user,c["pole"])]
         }
 
 @router.get("/formations")
@@ -257,10 +259,14 @@ def formations(user=Depends(formation_access)):
         ON ic.matricule_cnto=sf.matricule AND ic.nom_fpr=sf.fpr"""
         if user["role"]=="formateur":
             return db.execute(query+" WHERE sf.formateur_id=%s AND sf.resultat_formateur IS DISTINCT FROM 'Formation non nécessaire' ORDER BY sf.date_fin,sf.id",(user["id"],)).fetchall()
+        if user["role"] == "hrbp":
+            return db.execute(query+" WHERE EXISTS (SELECT 1 FROM creation_fpr cf WHERE cf.nom_fpr=sf.fpr AND LOWER(BTRIM(cf.pole))=ANY(%s::text[])) ORDER BY sf.date_fin,sf.id",([p.lower() for p in authorized_poles_for_user(user) or []],)).fetchall()
         return db.execute(query+" ORDER BY sf.date_fin,sf.id").fetchall()
 
 @router.post("/formations",status_code=201)
-def create_formation(payload:FormationCreate,user=Depends(rh_only)):
+def create_formation(payload:FormationCreate,user=Depends(formation_access)):
+    if user["role"] == "formateur":
+        raise HTTPException(403,"Affectation réservée aux RH et HRBP.")
     with connect() as db:
         ensure_parcours_open(db,matricule=payload.matricule)
         trainer=db.execute("SELECT id,nom_prenom,role,pole FROM utilisateurs WHERE id=%s AND role='formateur' AND is_active AND registration_status='approved'",(payload.formateur_id,)).fetchone()
@@ -270,6 +276,8 @@ def create_formation(payload:FormationCreate,user=Depends(rh_only)):
         WHERE ic.matricule_cnto=%s AND ic.nom_fpr=%s AND ({ELIGIBLE_FPR})""",(payload.matricule,payload.fpr)).fetchone()
         if not candidate:
             raise HTTPException(422,"Collaborateur identifié et FPR validée requis.")
+        if not user_has_authorized_pole(user,candidate["pole"]):
+            raise HTTPException(403,"Pôle non autorisé.")
         if not user_has_authorized_pole(trainer,candidate["pole"]):
             raise HTTPException(422,"Ce formateur n’est pas habilité pour le pôle du collaborateur.")
         db.execute("UPDATE identification_collaborateur SET formation_necessaire=true WHERE matricule_cnto=%s AND nom_fpr=%s",(payload.matricule,payload.fpr))
