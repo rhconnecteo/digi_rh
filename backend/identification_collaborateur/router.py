@@ -661,9 +661,9 @@ def update_comptes_batch(
                     updated = connection.execute(
                         f"""
                         UPDATE identification_collaborateur
-                        SET login = COALESCE(%s, login),
-                            mail_yas = COALESCE(%s, mail_yas),
-                            mail_cnto = COALESCE(%s, mail_cnto),
+                        SET login = COALESCE(NULLIF(TRIM(login), ''), %s),
+                            mail_yas = COALESCE(NULLIF(TRIM(mail_yas), ''), %s),
+                            mail_cnto = COALESCE(NULLIF(TRIM(mail_cnto), ''), %s),
                             updated_at = NOW()
                         WHERE id = %s
                         RETURNING {SELECT_COLUMNS}
