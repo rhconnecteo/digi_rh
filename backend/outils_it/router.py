@@ -185,11 +185,9 @@ def list_it_collaborators(user: CurrentUser) -> list[CollaborateurOutilsITRespon
         finished_at = dossier["date_fin"]
         if is_complete and deadline and finished_at:
             dossier["statut_suivi"] = (
-                "Respecté" if finished_at <= deadline else "Non respecté"
+                "Respecté" if finished_at < deadline else "Non respecté"
             )
 
-        elif not is_complete and deadline and date.today() > deadline:
-            dossier["statut_suivi"] = "Non respecté"
 
     return [
         CollaborateurOutilsITResponse(**collaborator)
