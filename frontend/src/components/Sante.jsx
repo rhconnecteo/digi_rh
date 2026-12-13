@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import './Sante.css'
 const tabs=["OSTIE","FUNHECE","ASCOMA"]
 const api='/api/rh-mouvements/sante/visites'
-async function request(url,options){const r=await fetch(url,options);if(!r.ok)throw Error('Accès ou enregistrement impossible ('+r.status+')');return r.json()}
+async function request(url,options){const r=await fetch(url,options);if(!r.ok){const data=await r.json().catch(()=>null);throw Error(typeof data?.detail==='string'?data.detail:'Accès ou enregistrement impossible ('+r.status+')')}return r.json()}
 const fmt=d=>d?d.split('-').reverse().join('/'):'—'
 function Affiliations({organisme}){
  const [rows,R]=useState([]),[q,Q]=useState(''),[page,P]=useState(0),[error,E]=useState(''),[busy,B]=useState(false)
