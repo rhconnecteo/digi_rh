@@ -243,6 +243,53 @@ def list_linked_identifications(
     return [IdentificationCollaborateurLieResponse(**row) for row in rows]
 
 
+@router.get("/export/xlsx")
+def export_linked_xlsx(user: CurrentUser, nom_fpr: str | None = Query(default=None)):
+    from io import BytesIO
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from fastapi.responses import StreamingResponse
+    _require_rh(user)
+    poles = authorized_poles_for_user(user)
+    with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        columns = ", ".join("ic."+c for c in DATA_COLUMNS)
+        params = []
+        where = ["NULLIF(BTRIM(ic.nom_fpr), '') IS NOT NULL"]
+        if nom_fpr:
+            where.append("LOWER(BTRIM(ic.nom_fpr))=LOWER(%s)")
+            params.append(_resolve_fpr_name(connection,user,nom_fpr))
+        if poles is not None:
+            where.append("LOWER(BTRIM(cf.pole))=ANY(%s::text[])")
+            params.append([p.lower() for p in poles])
+        rows = connection.execute(f"""SELECT {columns}, cf.fonction, cf.pole, cf.direction
+            FROM identification_collaborateur ic JOIN LATERAL (
+            SELECT fonction,pole,direction FROM creation_fpr
+            WHERE LOWER(BTRIM(nom_fpr))=LOWER(BTRIM(ic.nom_fpr))
+            ORDER BY created_at DESC NULLS LAST LIMIT 1) cf ON true
+            WHERE {' AND '.join(where)} ORDER BY ic.nom,ic.prenom""",params).fetchall()
+    wb=Workbook()
+    ws=wb.active
+    ws.title="Collaborateurs liés"
+    keys=(*DATA_COLUMNS,"fonction","pole","direction")
+    ws.append([{"matricule_cnto":"Matricule CONNECTEO","cnaps":"Numéro CNAPS","nom_fpr":"Référence FPR","cin":"Numéro CIN"}.get(k,k.replace("_"," ").capitalize()) for k in keys])
+    for cell in ws[1]:
+        cell.font=Font(bold=True,color="FFFFFF")
+        cell.fill=PatternFill("solid",fgColor="0B7A5E")
+    for row in rows:
+        ws.append([row.get(k) for k in keys])
+        for cell in ws[ws.max_row]:
+            if isinstance(cell.value,str):
+                cell.data_type="s"
+    ws.freeze_panes="A2"
+    ws.auto_filter.ref=ws.dimensions
+    for col in ws.columns:
+        ws.column_dimensions[col[0].column_letter].width=min(42,max(16,len(str(col[0].value))+3))
+    out=BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return StreamingResponse(out,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",headers={"Content-Disposition":'attachment; filename="collaborateurs_lies.xlsx"',"Cache-Control":"no-store"})
+
+
 @router.get("", response_model=list[IdentificationCollaborateurResponse])
 def list_identifications(
     user: CurrentUser,
