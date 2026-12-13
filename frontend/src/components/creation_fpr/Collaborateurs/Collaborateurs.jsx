@@ -495,7 +495,11 @@ function Collaborateurs({
         if (!isValidIsoDate(dateEmbauche)) {
           return { errors: ["Date d'embauche invalide (format JJ/MM/AAAA ou AAAA-MM-JJ)."] }
         }
-        return { dateEmbauche, formationNecessaire: String(row.formation ?? "").trim().toLowerCase() === "x" }
+        const formation = String(row.formation ?? "").trim().toLowerCase()
+        if (formation && formation !== "x") {
+          return { errors: ["Formation : indiquez X ou laissez la cellule vide."] }
+        }
+        return { dateEmbauche, formationNecessaire: formation === "x" }
       }).map((row) => (
         row.collaborator &&
         !hrbpEligibleCollaborators.some((item) => item.id === row.collaborator.id)
@@ -680,7 +684,7 @@ function Collaborateurs({
 
   async function downloadTemplate(type) {
     const headers = type === 'hrbp'
-      ? ['matricule', 'matricule groupe', "date d'embauche", 'formation']
+      ? ['Matricule', 'Date embauche', 'Matricule groupe', 'Formation']
       : ['matricule', 'login', 'mail yas', 'mail cnto']
     const blob = new Blob([`\uFEFF${headers.join(';')}\r\n`], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -1332,7 +1336,7 @@ function Collaborateurs({
           ) : (
             <div className="collaborator-import-preview">
               <p>
-                Colonnes requises : <strong>matricule</strong> et <strong>date embauche</strong>. La colonne <strong>matricule groupe</strong> est facultative.
+                Colonnes requises : <strong>matricule</strong> et <strong>date embauche</strong>. Les colonnes <strong>matricule groupe</strong> et <strong>Formation</strong> sont facultatives. Indiquez X dans Formation si une formation est nécessaire ; sinon, laissez la cellule vide.
                 {' '}Le modèle CSV peut être ouvert dans Excel, puis enregistré au format .xlsx.
                 {hrbpImportRows.length > 0 && <> {hrbpImportValidRows.length}/{hrbpImportRows.length} lignes rapprochées.</>}
               </p>
