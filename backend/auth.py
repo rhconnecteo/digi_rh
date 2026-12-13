@@ -25,6 +25,8 @@ SESSION_DURATION_SECONDS = 8 * 60 * 60
 FprRole = Literal[
     "demandeur",
     "rh",
+    "hrbp",
+    "hro",
     "dirop",
     "dg",
     "finance",
@@ -363,7 +365,7 @@ class CreateUserRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_poles_for_fpr_roles(self) -> "CreateUserRequest":
-        if self.role in {"rh", "dg", "finance", "it"}:
+        if self.role in {"rh", "hrbp", "hro", "dg", "finance", "it"}:
             self.poles = list(AUTHORIZED_POLES)
         elif self.role in {"collaborateur", "manager", "hse"}:
             self.poles = []
@@ -514,7 +516,7 @@ def authorized_poles_for_user(user: dict[str, object]) -> list[str] | None:
         return _parse_user_poles(user.get("poles", user.get("pole")))
     if user.get("role") in {"manager", "collaborateur", "hse"}:
         return []
-    if user.get("role") in {"rh", "dg", "finance", "it"}:
+    if user.get("role") in {"rh", "hrbp", "hro", "dg", "finance", "it"}:
         return list(AUTHORIZED_POLES)
     if user.get("role") == "dirop":
         return [p for p in _parse_user_poles(user.get("poles", user.get("pole"))) if p in {"YAS", "MVOLA", "OPEN FIELD", "SUPPORT"}]
@@ -616,7 +618,7 @@ CurrentUser = Annotated[dict[str, object], Depends(get_current_user)]
 
 
 def require_fpr_workspace_role(user: CurrentUser) -> None:
-    if user["role"] in {"collaborateur", "it", "manager", "formateur", "hse"}:
+    if user["role"] in {"collaborateur", "it", "manager", "formateur", "hse", "hro"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Ce compte n'a pas accès à cet espace.",
@@ -756,7 +758,7 @@ def update_profile(
             if target and (payload.role is not None or payload.poles is not None or payload.registration_status == "approved"):
                 effective_role = payload.role or _normalize_role(target["role"])
                 effective_poles = payload.poles if payload.poles is not None else _parse_user_poles(target["pole"])
-                if effective_role not in {"admin", "collaborateur", "it", "manager", "hse"} and not effective_poles:
+                if effective_role not in {"admin", "collaborateur", "it", "manager", "hse", "hrbp", "hro"} and not effective_poles:
                     raise HTTPException(status_code=422, detail="Attribuez au moins un pôle.")
             updated = connection.execute(
                 f"""
@@ -1030,7 +1032,7 @@ def register(payload: RegistrationRequest) -> dict[str, str]:
     if payload.role == "admin":
         raise HTTPException(status_code=422, detail="Ce rôle ne peut pas être demandé.")
     poles = _normalize_poles(payload.poles)
-    if payload.role in {"rh", "dg", "finance", "it"}:
+    if payload.role in {"rh", "hrbp", "hro", "dg", "finance", "it"}:
         poles = list(AUTHORIZED_POLES)
     elif payload.role in {"collaborateur", "manager", "hse"}:
         poles = []
