@@ -976,3 +976,17 @@
 .hro-status-done { color:#0b7a5e; } .hro-status-pending { color:#b7791f; } .hro-status-neutral { color:#8491a3; } .hro-required { color:#dc4545; }
 @media(max-width:1200px){ .collaborator-bulk-row.collaborator-hro-row {grid-template-columns:repeat(2,minmax(0,1fr));} .collaborator-hro-row > .collaborator-bulk-check {grid-column:1/-1;} }
 @media(max-width:600px){ .collaborator-bulk-row.collaborator-hro-row {grid-template-columns:1fr;} }
+
+/* HRO: identity and access needs grouped together */
+.collaborator-bulk-row.collaborator-hro-row {grid-template-columns:minmax(210px,1.15fr) repeat(4,minmax(0,1fr));align-items:center;gap:14px;padding:12px 14px;}
+.hro-person-panel {display:grid;gap:7px;min-width:0;padding-right:12px;border-right:1px solid #94a3b833;}
+.hro-person-panel .collaborator-bulk-check {margin:0;min-width:0;}
+.hro-person-needs {display:flex;flex-wrap:wrap;align-items:center;gap:5px; padding-left:23px;}
+.hro-needs-caption {flex-basis:100%;font-size:10px;font-weight:600;opacity:.75;}
+.hro-need-chip {display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid #94a3b855;border-radius:7px;font-size:10px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.hro-need-chip.is-needed {background:#0b7a5e14;border-color:#0b7a5e66;color:#0b7a5e;}
+.collaborator-hro-row .hro-need-chip input[type=checkbox] {appearance:auto;width:12px;height:12px;min-width:12px;min-height:0;padding:0;margin:0;box-shadow:none;accent-color:#0b7a5e;}
+.hro-compact-field {align-self:center;}
+.hro-field-heading {min-height:16px;}
+@media(max-width:1200px){.collaborator-bulk-row.collaborator-hro-row{grid-template-columns:repeat(2,minmax(0,1fr));}.hro-person-panel{grid-column:1/-1;border-right:0;padding-right:0;}}
+@media(max-width:600px){.collaborator-bulk-row.collaborator-hro-row{grid-template-columns:1fr;}}
