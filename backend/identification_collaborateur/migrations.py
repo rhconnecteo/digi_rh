@@ -30,3 +30,5 @@ def ensure_identification_collaborateur_schema(database_url: str) -> None:
             )
 
             connection.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS login_session TEXT")
+
+            connection.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS login_yas_besoin BOOLEAN, ADD COLUMN IF NOT EXISTS mail_yas_besoin BOOLEAN")
