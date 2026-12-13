@@ -42,6 +42,7 @@ SELF_EDITABLE_COLUMNS = tuple(
         "matricule_cnto",
         "date_embauche",
         "statut",
+        "login_session",
         "login",
         "mail_yas",
         "mail_cnto",
@@ -664,14 +665,15 @@ def update_comptes_batch(
                     updated = connection.execute(
                         f"""
                         UPDATE identification_collaborateur
-                        SET login = COALESCE(NULLIF(TRIM(login), ''), %s),
+                        SET login_session = COALESCE(NULLIF(TRIM(login_session), ''), %s),
+                            login = COALESCE(NULLIF(TRIM(login), ''), %s),
                             mail_yas = COALESCE(NULLIF(TRIM(mail_yas), ''), %s),
                             mail_cnto = COALESCE(NULLIF(TRIM(mail_cnto), ''), %s),
                             updated_at = NOW()
                         WHERE id = %s
                         RETURNING {SELECT_COLUMNS}
                         """,
-                        (item.login, item.mail_yas, item.mail_cnto, collaborator["id"]),
+                        (item.login_session, item.login, item.mail_yas, item.mail_cnto, collaborator["id"]),
                     ).fetchone()
                     updated_rows.append(updated)
                     if updated['mail_cnto'] and not collaborator['mail_cnto']:
@@ -857,7 +859,8 @@ def update_compte(
                 updated = connection.execute(
                     f"""
                     UPDATE identification_collaborateur
-                    SET login = COALESCE(%s, login),
+                    SET login_session = COALESCE(%s, login_session),
+                        login = COALESCE(%s, login),
                         mail_yas = COALESCE(%s, mail_yas),
                         mail_cnto = COALESCE(%s, mail_cnto),
                         updated_at = NOW()
@@ -865,6 +868,7 @@ def update_compte(
                     RETURNING {SELECT_COLUMNS}
                     """,
                     (
+                        payload.login_session,
                         payload.login,
                         payload.mail_yas,
                         payload.mail_cnto,
