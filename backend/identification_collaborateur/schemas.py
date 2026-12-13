@@ -58,7 +58,7 @@ class IdentificationCollaborateurRequest(BaseModel):
     lieu_ramassage: str = Field(min_length=1)
     date_naissance: date | None = None
     lieu_naissance: str = Field(min_length=1)
-    cin: str = Field(min_length=1)
+    cin: str = Field(min_length=1, max_length=12, pattern=r"^[0-9]+$")
     date_cin: date
     lieu_delivrance_cin: str = Field(min_length=1)
     adresse_actuelle: str = Field(min_length=1)
@@ -133,6 +133,13 @@ class IdentificationCollaborateurRequest(BaseModel):
     ) -> "IdentificationCollaborateurRequest":
         if type(self) is not IdentificationCollaborateurRequest:
             return self
+        if self.date_naissance:
+            reference = self.date_embauche or date.today()
+            age = reference.year - self.date_naissance.year - ((reference.month, reference.day) < (self.date_naissance.month, self.date_naissance.day))
+            if age < 18:
+                raise ValueError("Le collaborateur doit avoir au moins 18 ans.")
+            if self.date_cin <= self.date_naissance:
+                raise ValueError("La date CIN doit être postérieure à la naissance.")
         for number in (1, 2):
             diploma = getattr(self, f"diplome_obtenu_{number}")
             domain = getattr(self, f"domaine_etude_{number}")
@@ -215,7 +222,10 @@ class RattachementCollaborateurBatchItem(BaseModel):
     @field_validator("matricule")
     @classmethod
     def normalize_matricule(cls, value: str) -> str:
-        return value.upper()
+        value = value.upper()
+        if not re.fullmatch(r"(CN|CI)[0-9]{5}", value):
+            raise ValueError("Le matricule CONNECTEO doit contenir 7 caractères : CN ou CI et 5 chiffres.")
+        return value
 
     @field_validator("matricule_groupe")
     @classmethod
