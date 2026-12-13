@@ -12,7 +12,8 @@ export function isHroLoginRequired(collaborator, fprs) {
 }
 
 export function isHroAccountComplete(collaborator, fprs) {
-  return Boolean(String(collaborator.mail_cnto ?? '').trim())
-    && (!isHroLoginRequired(collaborator, fprs)
-      || Boolean(String(collaborator.login ?? '').trim()))
+  return Boolean(String(collaborator.mail_cnto ?? "").trim())
+    && collaborator.login_yas_besoin != null && collaborator.mail_yas_besoin != null
+    && (!collaborator.login_yas_besoin || Boolean(String(collaborator.login ?? "").trim()))
+    && (!collaborator.mail_yas_besoin || Boolean(String(collaborator.mail_yas ?? "").trim()))
 }
