@@ -78,6 +78,7 @@ class DossierOutilsResponse(BaseModel):
 
 
 class CollaborateurOutilsITResponse(BaseModel):
+    inapte: bool = False
     id: UUID
     matricule: str | None = None
     nom: str | None = None
