@@ -9,6 +9,7 @@ from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import JSONResponse
 
 from rh_mouvements import router as rh_mouvements_router, ensure_schema as ensure_rh_mouvements_schema
+from audit import ensure_audit_schema, audit_middleware, router as audit_router
 from auth import ensure_auth_schema
 from auth import get_current_user
 from auth import require_fpr_workspace_role
@@ -81,6 +82,7 @@ async def lifespan(_app: FastAPI):
         ) from error
 
     ensure_rh_mouvements_schema()
+    ensure_audit_schema()
     yield
 
 
@@ -96,6 +98,8 @@ app.include_router(
     dependencies=[Depends(require_fpr_workspace_role)],
 )
 app.include_router(auth_router)
+app.include_router(audit_router)
+app.middleware("http")(audit_middleware)
 app.include_router(rh_mouvements_router)
 app.include_router(
     recrutement_router,
