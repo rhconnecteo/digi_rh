@@ -107,7 +107,7 @@ function RecruitmentForm({ fpr, process, onSaved, user }) {
   const isHiring = form.phasing.toLocaleLowerCase('fr-FR') === 'embauche'
   const isCancelled = form.annuler
   const isClosed = process?.statut_recrutement === 'Clôturé'
-  const canEdit = user?.role === 'rh'
+  const canEdit = ['rh', 'hrbp'].includes(user?.role)
 
   function handleChange(event) {
     const { name, value, checked, type } = event.target
