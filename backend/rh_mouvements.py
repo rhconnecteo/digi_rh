@@ -39,6 +39,7 @@ def ensure_schema():
         if visit_column and visit_column["data_type"] == "bigint":
             db.execute("ALTER TABLE public.visites_nouvelles_embauches RENAME TO visites_nouvelles_embauches_legacy_bigint")
         db.execute("CREATE TABLE IF NOT EXISTS public.visites_nouvelles_embauches (identification_id uuid PRIMARY KEY REFERENCES identification_collaborateur(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
+        db.execute("ALTER TABLE public.visites_nouvelles_embauches ADD COLUMN IF NOT EXISTS commentaire text")
         db.execute("CREATE TABLE IF NOT EXISTS public.visites_embauche (collaborateur_id uuid PRIMARY KEY REFERENCES public.base(id), date_visite date NOT NULL, resultat text CHECK (resultat IN ('Apte','Inapte')), auteur text NOT NULL)")
         db.execute("ALTER TABLE identification_collaborateur ADD COLUMN IF NOT EXISTS formation_necessaire boolean NOT NULL DEFAULT false")
         db.execute("""CREATE TABLE IF NOT EXISTS public.mouvements_internes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, collaborateur_id uuid NOT NULL REFERENCES public.base(id), fpr text NOT NULL, motif text NOT NULL, ancien_matricule text NOT NULL, nouveau_matricule text NOT NULL, nom_prenoms text, ancienne_fonction text, nouvelle_fonction text, ancien_statut text, nouveau_statut text, date_effet date NOT NULL, date_fin_contrat date, auteur text, cree_le timestamptz DEFAULT now(), UNIQUE(collaborateur_id,fpr))""")
@@ -406,7 +407,7 @@ NOUVELLE_EMBAUCHE = """NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ic.dat
 @router.get("/sante/visites")
 def visites_embauche(organisme: Literal["OSTIE","FUNHECE"]="OSTIE",user=Depends(hse_only)):
     with connect() as db:
-        return db.execute(f"""SELECT ic.id,ic.matricule_cnto AS matricule,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms,ic.date_embauche,ic.statut,v.date_visite,v.resultat
+        return db.execute(f"""SELECT ic.id,ic.matricule_cnto AS matricule,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms,ic.date_embauche,ic.statut,v.date_visite,v.resultat,v.commentaire
         FROM identification_collaborateur ic
         LEFT JOIN public.visites_nouvelles_embauches v ON v.identification_id=ic.id
         WHERE {NOUVELLE_EMBAUCHE} AND translate(upper(trim(ic.statut)),'ÉÈ','EE') = ANY(%s)
@@ -415,6 +416,7 @@ def visites_embauche(organisme: Literal["OSTIE","FUNHECE"]="OSTIE",user=Depends(
 class VisiteEmbauche(BaseModel):
     effectuee: bool
     resultat: Literal["Apte","Inapte"] | None = None
+    commentaire: str | None = Field(default=None,max_length=1000)
 
 @router.put("/sante/visites/{identifiant}")
 def enregistrer_visite(identifiant:UUID,payload:VisiteEmbauche,user=Depends(hse_only)):
@@ -424,11 +426,14 @@ def enregistrer_visite(identifiant:UUID,payload:VisiteEmbauche,user=Depends(hse_
         db.execute("SELECT id FROM identification_collaborateur WHERE id=%s FOR UPDATE",(identifiant,))
         if not payload.effectuee:
             db.execute("DELETE FROM public.visites_nouvelles_embauches WHERE identification_id=%s",(identifiant,))
-            return {"date_visite":None,"resultat":None}
-        return db.execute("""INSERT INTO public.visites_nouvelles_embauches (identification_id,date_visite,resultat,auteur)
-        VALUES (%s,(now() AT TIME ZONE 'Indian/Antananarivo')::date,%s,%s)
-        ON CONFLICT (identification_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur
-        RETURNING date_visite,resultat""",(identifiant,payload.resultat,str(user["id"]))).fetchone()
+            return {"date_visite":None,"resultat":None,"commentaire":None}
+        commentaire = (payload.commentaire or "").strip() if payload.resultat == "Inapte" else None
+        if payload.resultat == "Inapte" and not commentaire:
+            raise HTTPException(422,"Un commentaire administratif est obligatoire pour le résultat Inapte.")
+        return db.execute("""INSERT INTO public.visites_nouvelles_embauches (identification_id,date_visite,resultat,auteur,commentaire)
+        VALUES (%s,(now() AT TIME ZONE 'Indian/Antananarivo')::date,%s,%s,%s)
+        ON CONFLICT (identification_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur,commentaire=EXCLUDED.commentaire
+        RETURNING date_visite,resultat,commentaire""",(identifiant,payload.resultat,str(user["id"]),commentaire)).fetchone()
 
 def beneficiaires_sante(db, organisme):
     if organisme == "ASCOMA":
