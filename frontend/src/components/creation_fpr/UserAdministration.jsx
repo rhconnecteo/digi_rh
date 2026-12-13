@@ -8,6 +8,8 @@ import './UserAdministration.css'
 const roleOptions = [
   ['demandeur', 'Demandeur'],
   ['rh', 'RH'],
+  ['hrbp', 'HRBP'],
+  ['hro', 'HRO'],
   ['dirop', 'DIROP'],
   ['dg', 'DG'],
   ['finance', 'Finance'],
@@ -318,7 +320,7 @@ function UserAdministration({ onClose }) {
               onChange={(event) => setForm((current) => ({
                 ...current,
                 role: event.target.value,
-                poles: event.target.value==='dirop' ? current.poles.filter(p=>['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)) : ['demandeur','formateur'].includes(event.target.value) ? current.poles : ['rh','dg','finance','it'].includes(event.target.value)?allPoles:[],
+                poles: event.target.value==='dirop' ? current.poles.filter(p=>['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)) : ['demandeur','formateur'].includes(event.target.value) ? current.poles : ['rh','hrbp','hro','dg','finance','it'].includes(event.target.value)?allPoles:[],
               }))}
             >
               {roleOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
@@ -330,7 +332,7 @@ function UserAdministration({ onClose }) {
               onChange={(poles) => setForm((current) => ({ ...current, poles }))}
             />
           ) : (
-            <p className="fpr-users-no-poles">{['rh','dg','finance','it'].includes(form.role)?'Tous les pôles sont autorisés.':'Aucun pôle requis pour ce rôle.'}</p>
+            <p className="fpr-users-no-poles">{['rh','hrbp','hro','dg','finance','it'].includes(form.role)?'Tous les pôles sont autorisés.':'Aucun pôle requis pour ce rôle.'}</p>
           )}
           <label className="form-field">
             <span>Mot de passe (12 caractères minimum)</span>
@@ -407,7 +409,7 @@ function UserAdministration({ onClose }) {
       {error && <p className="form-feedback form-error" role="alert">{error}</p>}
       {notice && <p className="fpr-users-notice" role="status">{notice}</p>}
 
-      {editing && <form ref={editFormRef} className="fpr-user-create-form" onSubmit={e=>{e.preventDefault();const changes={matricule:editing.matricule,poles:roleRequiresPoles(editing.role)?editing.poles.filter(p=>editing.role!=='dirop'||['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)):['rh','dg','finance','it'].includes(editing.role)?allPoles:[],username:editing.username,email:editing.email,display_name:editing.display_name};if(roleRequiresPoles(editing.role)&&!editing.poles.length){setError("Attribuez au moins un pôle.");return};if(editing.role!=="admin")changes.role=editing.role;if(editing.pending)changes.registration_status="approved";updateUser(editing.id,changes)}}>
+      {editing && <form ref={editFormRef} className="fpr-user-create-form" onSubmit={e=>{e.preventDefault();const changes={matricule:editing.matricule,poles:roleRequiresPoles(editing.role)?editing.poles.filter(p=>editing.role!=='dirop'||['YAS','MVOLA','OPEN FIELD','SUPPORT'].includes(p)):['rh','hrbp','hro','dg','finance','it'].includes(editing.role)?allPoles:[],username:editing.username,email:editing.email,display_name:editing.display_name};if(roleRequiresPoles(editing.role)&&!editing.poles.length){setError("Attribuez au moins un pôle.");return};if(editing.role!=="admin")changes.role=editing.role;if(editing.pending)changes.registration_status="approved";updateUser(editing.id,changes)}}>
         <h3>{editing.pending ? 'Valider le compte' : 'Modifier le compte'}</h3>
         <div className="creation-fpr-fields">{[["username","Nom d’utilisateur"],["display_name","Nom et prénom"],["email","Adresse e-mail"]].map(([key,label])=><label className="form-field" key={key}>{label}<input required type={key==="email"?"email":"text"} minLength={key==="username"?3:1} maxLength={255} value={editing[key]} onChange={e=>setEditing(p=>({...p,[key]:e.target.value}))}/></label>)}</div>
         <label className="form-field">Matricule<input required value={editing.matricule} onChange={e=>setEditing(p=>({...p,matricule:e.target.value.toUpperCase()}))}/></label>
