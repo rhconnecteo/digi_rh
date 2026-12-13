@@ -396,7 +396,8 @@ function Collaborateurs({
           loadedCollaborators.map((item) => [
             item.id,
             {
-              login: item.login || '',
+              loginSession: item.login_session || '',
+               login: item.login || '',
               mailYas: item.mail_yas || '',
               mailCnto: item.mail_cnto || '',
             },
@@ -429,7 +430,7 @@ function Collaborateurs({
     [collaborators, closedHiringNames],
   )
   const hroEligibleCollaborators = useMemo(
-    () => collaborators.filter((item) => closedHiringNames.includes(normalizeFprName(item.nom_fpr)) && hasValue(item.date_embauche) && (!isHroAccountComplete(item, fprs) || !hasValue(item.login))),
+    () => collaborators.filter((item) => closedHiringNames.includes(normalizeFprName(item.nom_fpr)) && hasValue(item.date_embauche) && (!isHroAccountComplete(item, fprs) || !hasValue(item.login) || !hasValue(item.login_session))),
     [collaborators, fprs, closedHiringNames],
   )
   const selectedHroCollaborators = useMemo(
@@ -534,15 +535,16 @@ function Collaborateurs({
     try {
       const rows = await readExcelRecords(file, {
         matricule: ['matricule', 'matricule cnto'],
-        login: ['login'],
+        loginSession: ['login session', 'login_session'],
+         login: ['login yas', 'login'],
         mailYas: ['mail yas', 'mail_yas'],
         mailCnto: ['mail cnto', 'mail connecteo', 'mail_cnto'],
-      }, ['login', 'mailYas', 'mailCnto'])
+      }, ['loginSession', 'login', 'mailYas', 'mailCnto'])
       const matchedRows = matchExcelRows(rows, (row) => {
         const errors = []
         if (hasValue(row.mailYas) && !isValidEmail(row.mailYas)) errors.push('Mail YAS invalide.')
         if (hasValue(row.mailCnto) && !isValidEmail(row.mailCnto)) errors.push('Mail CNTO invalide.')
-        if (![row.login,row.mailCnto,row.mailYas].some(hasValue)) errors.push('Renseignez au moins une information.')
+        if (![row.loginSession,row.login,row.mailCnto,row.mailYas].some(hasValue)) errors.push('Renseignez au moins une information.')
         return { errors }
       }).map((row) => {
         const errors = [...row.errors]
@@ -611,7 +613,7 @@ function Collaborateurs({
       ? hroImportRows.length > 0 && hroImportRows.every((row) => !row.errors.length)
       : Boolean(selectedHroCollaborators.length && selectedHroCollaborators.every((item) => {
           const account = hroAccountValues[item.id] || {}
-          return [account.login,account.mailCnto,account.mailYas].some(hasValue)
+          return [account.loginSession,account.login,account.mailCnto,account.mailYas].some(hasValue)
             && (!hasValue(account.mailCnto) || isValidEmail(account.mailCnto))
             && (!hasValue(account.mailYas) || isValidEmail(account.mailYas))
         })))
@@ -685,7 +687,7 @@ function Collaborateurs({
   async function downloadTemplate(type) {
     const headers = type === 'hrbp'
       ? ['Matricule', 'Date embauche', 'Matricule groupe', 'Formation']
-      : ['matricule', 'login', 'mail yas', 'mail cnto']
+      : ['Matricule', 'Login session', 'Mail CONNECTEO', 'Login YAS', 'Mail YAS']
     const blob = new Blob([`\uFEFF${headers.join(';')}\r\n`], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
@@ -947,7 +949,8 @@ function Collaborateurs({
             body: JSON.stringify({
               collaborateurs: hroImportRows.map((row) => ({
                 matricule: row.matricule,
-                login: row.login || null,
+                login_session: row.loginSession || null,
+                 login: row.login || null,
                 mail_yas: row.mailYas || null,
                 mail_cnto: row.mailCnto,
               })),
@@ -960,14 +963,15 @@ function Collaborateurs({
           }
           const accounts = selectedHroCollaborators.map((item) => ({
             matricule: item.matricule_cnto,
-            login: hroAccountValues[item.id]?.login || null,
+            login_session: hroAccountValues[item.id]?.loginSession || null,
+             login: hroAccountValues[item.id]?.login || null,
             mail_yas: hroAccountValues[item.id]?.mailYas || null,
             mail_cnto: hroAccountValues[item.id]?.mailCnto || '',
           }))
           if (accounts.some((item) =>
             (hasValue(item.mail_yas) && !isValidEmail(item.mail_yas))
             || (hasValue(item.mail_cnto) && !isValidEmail(item.mail_cnto))
-            || ![item.login,item.mail_cnto,item.mail_yas].some(hasValue),
+            || ![item.login_session,item.login,item.mail_cnto,item.mail_yas].some(hasValue),
           )) {
             throw new Error('Renseignez au moins une information et vérifiez le format des adresses e-mail.')
           }
@@ -1000,7 +1004,8 @@ function Collaborateurs({
         setHroAccountValues((current) => ({
           ...current,
           [result.id]: {
-            login: result.login || '',
+            loginSession: result.login_session || '',
+             login: result.login || '',
             mailYas: result.mail_yas || '',
             mailCnto: result.mail_cnto || '',
           },
@@ -1027,7 +1032,8 @@ function Collaborateurs({
             ...Object.fromEntries(updatedCollaborators.map((item) => [
               item.id,
               {
-                login: item.login || '',
+                loginSession: item.login_session || '',
+               login: item.login || '',
                 mailYas: item.mail_yas || '',
                 mailCnto: item.mail_cnto || '',
               },
@@ -1404,7 +1410,7 @@ function Collaborateurs({
             hroEligibleCollaborators.length ? (
               <div className="collaborator-bulk-list">
                 {hroEligibleCollaborators.map((item) => {
-                  const account = hroAccountValues[item.id] || { login: '', mailYas: '', mailCnto: '' }
+                  const account = hroAccountValues[item.id] || { loginSession: '', login: '', mailYas: '', mailCnto: '' }
                   const checked = hroSelectedIds.includes(item.id)
                   return (
                     <div className="collaborator-bulk-row collaborator-hro-row" key={item.id}>
@@ -1424,8 +1430,12 @@ function Collaborateurs({
                         </span>
                       </label>
                       <label className="collaborator-field">
+                        <span>Login session <small>(facultatif)</small></span>
+                        <input value={account.loginSession || ""} onChange={event => { setHroAccountValues(current => ({...current, [item.id]: {...account, loginSession: event.target.value}})); setHroSelectedIds(current => current.includes(item.id) ? current : [...current, item.id]) }} />
+                      </label>
+                      <label className="collaborator-field">
                         <span>
-                          Login <small>(facultatif)</small>
+                          Login YAS <small>(facultatif)</small>
                         </span>
                         <input
                           value={account.login}
@@ -1489,19 +1499,19 @@ function Collaborateurs({
           ) : (
             <div className="collaborator-import-preview">
               <p>
-                Colonne requise : <strong>matricule</strong>. Les colonnes <strong>mail cnto</strong>, <strong>login</strong> et <strong>mail yas</strong> peuvent être complétées séparément.
+                Colonne requise : <strong>matricule</strong>. Les colonnes <strong>mail cnto</strong>, <strong>login session</strong>, <strong>login yas</strong> et <strong>mail yas</strong> peuvent être complétées séparément.
                 {' '}Le modèle CSV peut être ouvert dans Excel, puis enregistré au format .xlsx.
                 {hroImportRows.length > 0 && <> {hroImportRows.filter((row) => !row.errors.length).length}/{hroImportRows.length} lignes prêtes.</>}
               </p>
               {hroImportRows.length > 0 && (
                 <div className="collaborators-table-wrap">
                   <table className="collaborators-table">
-                    <thead><tr><th>Ligne</th><th>Matricule</th><th>Collaborateur détecté</th><th>Login</th><th>Mail YAS</th><th>Mail CNTO</th><th>Résultat</th></tr></thead>
+                    <thead><tr><th>Ligne</th><th>Matricule</th><th>Collaborateur détecté</th><th>Login session</th><th>Login YAS</th><th>Mail YAS</th><th>Mail CNTO</th><th>Résultat</th></tr></thead>
                     <tbody>{hroImportRows.map((row) => (
                       <tr key={`${row.rowNumber}-${row.matricule}`}>
                         <td>{row.rowNumber}</td><td>{row.matricule || '—'}</td>
                         <td>{row.collaborator ? fullName(row.collaborator) : '—'}</td>
-                        <td>{row.login || '—'}</td><td>{row.mailYas || '—'}</td><td>{row.mailCnto || '—'}</td>
+                        <td>{row.loginSession || '—'}</td><td>{row.login || '—'}</td><td>{row.mailYas || '—'}</td><td>{row.mailCnto || '—'}</td>
                         <td className={row.errors.length ? 'import-row-error' : 'import-row-success'}>
                           {row.errors.join(' ') || 'Prêt'}
                         </td>
