@@ -37,18 +37,19 @@ def ensure_audit_schema():
                 duree_ms integer NOT NULL
             )
         """)
+        db.execute("ALTER TABLE audit.evenements ADD COLUMN IF NOT EXISTS cible text")
         db.execute("CREATE INDEX IF NOT EXISTS audit_evenements_date_idx ON audit.evenements (date_evenement DESC)")
 
 
-def record_event(actor, method, route, status, elapsed):
+def record_event(actor, method, route, status, elapsed, cible=None):
     with connect() as db:
         db.execute("""
             INSERT INTO audit.evenements
-            (requete_id, utilisateur_id, utilisateur, role, methode, route, statut_http, duree_ms)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+            (requete_id, utilisateur_id, utilisateur, role, methode, route, statut_http, duree_ms, cible)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
         """, (uuid4(), str(actor["id"]) if actor else None,
               actor.get("display_name") if actor else None,
-              actor.get("role") if actor else None, method, route, status, elapsed))
+              actor.get("role") if actor else None, method, route, status, elapsed, cible))
 
 
 async def audit_middleware(request: Request, call_next):
@@ -71,9 +72,12 @@ async def audit_middleware(request: Request, call_next):
         return response
     finally:
         route = getattr(request.scope.get("route"), "path", None) or "/api/inconnue"
+        params = request.path_params
+        # Ne jamais enregistrer le corps, les mots de passe ou les données médicales.
+        cible = " · ".join(str(params[k])[:120] for k in ("organisme","identifiant","collaborateur_id","fpr_id","user_id","beneficiaire","signature_role") if k in params) or None
         try:
             await run_in_threadpool(record_event, actor, request.method, route, status,
-                                    int((time.monotonic() - started) * 1000))
+                                    int((time.monotonic() - started) * 1000), cible)
         except Exception:
             logger.exception("Impossible d'enregistrer un événement d'audit")
 
