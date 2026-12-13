@@ -6,3 +6,4 @@ pydantic
 reportlab
 python-dotenv
 tzdata
+openpyxl>=3.1,<4
