@@ -72,6 +72,7 @@ function OutilsIT() {
   const [isDossierDialogOpen, setIsDossierDialogOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [functionFilter,setFunctionFilter]=useState('')
+  const [poleFilter,setPoleFilter]=useState('')
   const [dossierFilter,setDossierFilter]=useState('')
   const [resultFilter,setResultFilter]=useState('')
   const [page,setPage]=useState(1)
@@ -129,22 +130,25 @@ function OutilsIT() {
   const filteredCollaborators = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('fr')
     return collaborators.filter(item =>
+      (!poleFilter || item.pole === poleFilter) &&
       (!functionFilter || item.fonction === functionFilter) &&
       (!dossierFilter || dossierStatus(item) === dossierFilter) &&
       (!resultFilter || resultStatus(item) === resultFilter) &&
       (!query || [item.matricule,item.nom,item.prenom,item.login,item.mail_cnto].some(v=>String(v||'').toLocaleLowerCase('fr').includes(query))))
-  }, [collaborators,search,dossierFilter,resultFilter,functionFilter])
-  useEffect(()=>{setPage(1);setDashboardPage(1)},[search,dossierFilter,resultFilter,functionFilter])
+  }, [collaborators,search,dossierFilter,resultFilter,functionFilter,poleFilter])
+  useEffect(()=>{setPage(1);setDashboardPage(1)},[search,dossierFilter,resultFilter,functionFilter,poleFilter])
   const currentPage=Math.min(page,Math.max(1,Math.ceil(filteredCollaborators.length/10)))
   const pageRows=filteredCollaborators.slice((currentPage-1)*10,currentPage*10)
   const currentDashboardPage=Math.min(dashboardPage,Math.max(1,Math.ceil(filteredCollaborators.length/10)))
+  const poles=[...new Set(collaborators.map(c=>c.pole).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'))
   const functions=[...new Set(collaborators.map(c=>c.fonction).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'))
   const filters = <div className="it-filterbar">
     <label className="it-filter-search"><span>Collaborateur</span><div className="it-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Matricule, nom, login, e-mail"/></div></label>
+    <label><span>Pôle</span><select value={poleFilter} onChange={e=>setPoleFilter(e.target.value)}><option value="">Tous les pôles</option>{poles.map(v=><option key={v}>{v}</option>)}</select></label>
     <label><span>Fonction</span><select value={functionFilter} onChange={e=>setFunctionFilter(e.target.value)}><option value="">Toutes les fonctions</option>{functions.map(v=><option key={v}>{v}</option>)}</select></label>
     <label><span>État du dossier</span><select value={dossierFilter} onChange={e=>setDossierFilter(e.target.value)}><option value="">Tous les dossiers</option>{['Inapte','En cours','Terminé'].map(v=><option key={v}>{v}</option>)}</select></label>
     <label><span>Résultat</span><select value={resultFilter} onChange={e=>setResultFilter(e.target.value)}><option value="">Tous les résultats</option>{['En cours','Respecté','Non respecté'].map(v=><option key={v}>{v}</option>)}</select></label>
-    <button className="it-filter-reset" type="button" title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres" disabled={!search&&!functionFilter&&!dossierFilter&&!resultFilter} onClick={()=>{setSearch('');setFunctionFilter('');setDossierFilter('');setResultFilter('')}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg></button>
+    <button className="it-filter-reset" type="button" title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres" disabled={!search&&!poleFilter&&!functionFilter&&!dossierFilter&&!resultFilter} onClick={()=>{setSearch('');setPoleFilter('');setFunctionFilter('');setDossierFilter('');setResultFilter('')}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg></button>
   </div>
   const dossiers = useMemo(
     () => collaborators.filter((item) => item.dossier),
