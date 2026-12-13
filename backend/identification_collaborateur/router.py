@@ -147,6 +147,17 @@ def _resolve_fpr_name(
     return fprs[0]["nom_fpr"]
 
 
+def _validate_hire_date(connection, collaborator, fpr, hire_date):
+    request = connection.execute("SELECT date_demande FROM creation_fpr WHERE LOWER(BTRIM(nom_fpr))=LOWER(%s) ORDER BY created_at DESC NULLS LAST LIMIT 1", (fpr,)).fetchone()
+    label = collaborator.get("matricule_cnto") or str(collaborator["id"])
+    if request and request["date_demande"] and hire_date < request["date_demande"]:
+        raise HTTPException(422, f"{label} : la date d'embauche précède la demande FPR.")
+    birth = connection.execute("SELECT date_naissance FROM identification_collaborateur WHERE id=%s", (collaborator["id"],)).fetchone()
+    birth = birth["date_naissance"] if birth else None
+    if birth and hire_date.year - birth.year - ((hire_date.month, hire_date.day) < (birth.month, birth.day)) < 18:
+        raise HTTPException(422, f"{label} : le collaborateur doit avoir au moins 18 ans à l'embauche.")
+
+
 def _ensure_fpr_access(connection, user: dict[str, object], nom_fpr: str | None) -> None:
     _resolve_fpr_name(connection, user, nom_fpr)
 
@@ -659,6 +670,7 @@ def update_rattachements_batch(
                             ),
                         )
                     _ensure_hiring_closed(connection, nom_fpr)
+                    _validate_hire_date(connection, collaborator, nom_fpr, item.date_embauche)
                     updated = connection.execute(
                         f"""
                         UPDATE identification_collaborateur
@@ -842,6 +854,7 @@ def update_rattachement(
 
                 resolved_fpr_name = _resolve_fpr_name(connection, user, payload.nom_fpr)
                 _ensure_hiring_closed(connection, resolved_fpr_name)
+                _validate_hire_date(connection, collaborator, resolved_fpr_name, payload.date_embauche)
                 updated = connection.execute(
                     f"""
                     UPDATE identification_collaborateur
