@@ -45,6 +45,7 @@ class IdentificationCollaborateurRequest(BaseModel):
     sexe: str | None = Field(default=None, pattern=r"^[MF]$")
     nom: str = Field(min_length=1)
     prenom: str | None = None
+    login_session: str | None = None
     login: str | None = None
     mail_cnto: str | None = None
     mail_yas: str | None = None
@@ -237,11 +238,12 @@ class RattachementCollaborateurBatchRequest(BaseModel):
 class CompteCollaborateurRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
+    login_session: str | None = None
     login: str | None = None
     mail_yas: str | None = None
     mail_cnto: str | None = None
 
-    @field_validator("login", mode="before")
+    @field_validator("login", "login_session", mode="before")
     @classmethod
     def empty_login_is_null(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
@@ -265,11 +267,12 @@ class CompteCollaborateurBatchItem(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     matricule: str = Field(min_length=1)
+    login_session: str | None = None
     login: str | None = None
     mail_yas: str | None = None
     mail_cnto: str | None = None
 
-    @field_validator("login", mode="before")
+    @field_validator("login", "login_session", mode="before")
     @classmethod
     def empty_login_is_null(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
@@ -317,6 +320,7 @@ class IdentificationCollaborateurLieResponse(BaseModel):
     nom: str | None = None
     prenom: str | None = None
     fonction: str | None = None
+    login_session: str | None = None
     login: str | None = None
     mail_cnto: str | None = None
 
