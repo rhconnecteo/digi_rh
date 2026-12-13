@@ -45,6 +45,8 @@ class CreationFprRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_contract_duration(self) -> "CreationFprRequest":
+        if self.date_embauche and self.date_embauche < self.date_demande:
+            raise ValueError("La date d’intégration souhaitée ne peut pas précéder la demande FPR.")
         if (self.statut or "").casefold() in {"cdd", "stage", "stagiaire"} and not (
             self.duree_contrat or ""
         ).strip():
