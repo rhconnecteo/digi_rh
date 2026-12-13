@@ -396,7 +396,9 @@ function Collaborateurs({
           loadedCollaborators.map((item) => [
             item.id,
             {
-              loginSession: item.login_session || '',
+              loginYasBesoin: item.login_yas_besoin ?? Boolean(item.login),
+               mailYasBesoin: item.mail_yas_besoin ?? Boolean(item.mail_yas),
+               loginSession: item.login_session || '',
                login: item.login || '',
               mailYas: item.mail_yas || '',
               mailCnto: item.mail_cnto || '',
@@ -430,7 +432,7 @@ function Collaborateurs({
     [collaborators, closedHiringNames],
   )
   const hroEligibleCollaborators = useMemo(
-    () => collaborators.filter((item) => closedHiringNames.includes(normalizeFprName(item.nom_fpr)) && hasValue(item.date_embauche) && (!isHroAccountComplete(item, fprs) || !hasValue(item.login) || !hasValue(item.login_session))),
+    () => collaborators.filter((item) => closedHiringNames.includes(normalizeFprName(item.nom_fpr)) && hasValue(item.date_embauche) && (!isHroAccountComplete(item, fprs))),
     [collaborators, fprs, closedHiringNames],
   )
   const selectedHroCollaborators = useMemo(
@@ -536,13 +538,15 @@ function Collaborateurs({
       const rows = await readExcelRecords(file, {
         matricule: ['matricule', 'matricule cnto'],
         loginSession: ['login session', 'login_session'],
+         loginYasBesoin: ['login_yas_besoin', 'login yas besoin'],
+         mailYasBesoin: ['mail_yas_besoin', 'mail yas besoin'],
          login: ['login yas', 'login'],
         mailYas: ['mail yas', 'mail_yas'],
         mailCnto: ['mail cnto', 'mail connecteo', 'mail_cnto'],
-      }, ['loginSession', 'login', 'mailYas', 'mailCnto'])
+      }, ['loginSession', 'login', 'mailYas', 'mailCnto', 'loginYasBesoin', 'mailYasBesoin'])
       const matchedRows = matchExcelRows(rows, (row) => {
         const errors = []
-        if (hasValue(row.mailYas) && !isValidEmail(row.mailYas)) errors.push('Mail YAS invalide.')
+        if (hasValue(row.mailYas) && !/^x$/i.test(String(row.mailYas).trim()) && !isValidEmail(row.mailYas)) errors.push('Mail YAS invalide.')
         if (hasValue(row.mailCnto) && !isValidEmail(row.mailCnto)) errors.push('Mail CNTO invalide.')
         if (![row.loginSession,row.login,row.mailCnto,row.mailYas].some(hasValue)) errors.push('Renseignez au moins une information.')
         return { errors }
@@ -687,7 +691,7 @@ function Collaborateurs({
   async function downloadTemplate(type) {
     const headers = type === 'hrbp'
       ? ['Matricule', 'Date embauche', 'Matricule groupe', 'Formation']
-      : ['Matricule', 'Login session', 'Mail CONNECTEO', 'Login YAS', 'Mail YAS']
+      : ['Matricule', 'Login session', 'Mail CONNECTEO', 'Login_YAS_Besoin', 'Login YAS', 'Mail_YAS_Besoin', 'Mail YAS']
     const blob = new Blob([`\uFEFF${headers.join(';')}\r\n`], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
@@ -949,9 +953,11 @@ function Collaborateurs({
             body: JSON.stringify({
               collaborateurs: hroImportRows.map((row) => ({
                 matricule: row.matricule,
-                login_session: row.loginSession || null,
-                 login: row.login || null,
-                mail_yas: row.mailYas || null,
+                login_yas_besoin: /^x$/i.test(String(row.loginYasBesoin || '').trim()) || /^x$/i.test(String(row.login || '').trim()) || hasValue(row.login),
+                 mail_yas_besoin: /^x$/i.test(String(row.mailYasBesoin || '').trim()) || hasValue(row.mailYas),
+                 login_session: /^x$/i.test(String(row.loginSession || '').trim()) ? null : row.loginSession || null,
+                 login: /^x$/i.test(String(row.login || '').trim()) ? null : row.login || null,
+                mail_yas: /^x$/i.test(String(row.mailYas || '').trim()) ? null : row.mailYas || null,
                 mail_cnto: row.mailCnto,
               })),
             }),
@@ -963,7 +969,9 @@ function Collaborateurs({
           }
           const accounts = selectedHroCollaborators.map((item) => ({
             matricule: item.matricule_cnto,
-            login_session: hroAccountValues[item.id]?.loginSession || null,
+            login_yas_besoin: Boolean(hroAccountValues[item.id]?.loginYasBesoin),
+             mail_yas_besoin: Boolean(hroAccountValues[item.id]?.mailYasBesoin),
+             login_session: hroAccountValues[item.id]?.loginSession || null,
              login: hroAccountValues[item.id]?.login || null,
             mail_yas: hroAccountValues[item.id]?.mailYas || null,
             mail_cnto: hroAccountValues[item.id]?.mailCnto || '',
@@ -1004,7 +1012,9 @@ function Collaborateurs({
         setHroAccountValues((current) => ({
           ...current,
           [result.id]: {
-            loginSession: result.login_session || '',
+            loginYasBesoin: result.login_yas_besoin ?? Boolean(result.login),
+               mailYasBesoin: result.mail_yas_besoin ?? Boolean(result.mail_yas),
+               loginSession: result.login_session || '',
              login: result.login || '',
             mailYas: result.mail_yas || '',
             mailCnto: result.mail_cnto || '',
@@ -1032,7 +1042,9 @@ function Collaborateurs({
             ...Object.fromEntries(updatedCollaborators.map((item) => [
               item.id,
               {
-                loginSession: item.login_session || '',
+                loginYasBesoin: item.login_yas_besoin ?? Boolean(item.login),
+               mailYasBesoin: item.mail_yas_besoin ?? Boolean(item.mail_yas),
+               loginSession: item.login_session || '',
                login: item.login || '',
                 mailYas: item.mail_yas || '',
                 mailCnto: item.mail_cnto || '',
@@ -1435,7 +1447,8 @@ function Collaborateurs({
                       </label>
                       <label className="collaborator-field">
                         <span>
-                          Login YAS <small>(facultatif)</small>
+                          Login YAS <small>(selon besoin)</small>
+                          <input type="checkbox" aria-label="Login YAS nécessaire" checked={Boolean(account.loginYasBesoin)} onChange={e=>{setHroAccountValues(c=>({...c,[item.id]:{...account,loginYasBesoin:e.target.checked}}));setHroSelectedIds(c=>c.includes(item.id)?c:[...c,item.id])}} />
                         </span>
                         <input
                           value={account.login}
@@ -1454,7 +1467,8 @@ function Collaborateurs({
                         />
                       </label>
                       <label className="collaborator-field">
-                        <span>Mail YAS <small>(facultatif)</small></span>
+                        <span>Mail YAS <small>(selon besoin)</small></span>
+                        <input type="checkbox" aria-label="Mail YAS nécessaire" checked={Boolean(account.mailYasBesoin)} onChange={e=>{setHroAccountValues(c=>({...c,[item.id]:{...account,mailYasBesoin:e.target.checked}}));setHroSelectedIds(c=>c.includes(item.id)?c:[...c,item.id])}} />
                         <input
                           type="email"
                           value={account.mailYas}
