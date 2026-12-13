@@ -1,5 +1,8 @@
 from contextlib import asynccontextmanager
 import os
+import asyncio
+from contextlib import suppress
+from period_reminders import reminder_loop
 from pathlib import Path
 
 import psycopg
@@ -83,7 +86,13 @@ async def lifespan(_app: FastAPI):
 
     ensure_rh_mouvements_schema()
     ensure_audit_schema()
-    yield
+    reminder_task = asyncio.create_task(reminder_loop(database_url))
+    try:
+        yield
+    finally:
+        reminder_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await reminder_task
 
 
 app = FastAPI(
