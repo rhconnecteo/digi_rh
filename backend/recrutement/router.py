@@ -151,10 +151,10 @@ def save_recruitment_process(
     payload: ProcessusRecrutementRequest,
     user: CurrentUser,
 ) -> ProcessusRecrutementResponse:
-    if user["role"] != "rh":
+    if user["role"] not in {"rh", "hrbp"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Seul le RH peut modifier le suivi du recrutement.",
+            detail="Seuls le RH et le HRBP peuvent modifier le suivi du recrutement.",
         )
     database_url = _get_database_url()
 
