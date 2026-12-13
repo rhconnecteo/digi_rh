@@ -1388,7 +1388,7 @@ function Collaborateurs({
           hidden={activeSection !== 'hro'}
         >
           <div className="collaborator-step-help">
-            Mail CONNECTEO obligatoire pour finaliser. Activez « Nécessaire » uniquement pour les comptes YAS requis. Les comptes en attente peuvent être complétés ultérieurement.
+            Login session et Mail CONNECTEO obligatoires pour finaliser. Activez « Nécessaire » uniquement pour les comptes YAS requis. Les comptes en attente peuvent être complétés ultérieurement.
           </div>
           <div className="collaborator-bulk-toolbar">
             <div className="collaborator-mode-switch" role="group" aria-label="Mode de saisie HRO">
@@ -1457,13 +1457,13 @@ function Collaborateurs({
                       </div>
                       </div>
                       {[
-                        {key:'loginSession', label:'Login session', placeholder:'Identifiant session'},
+                        {key:'loginSession', label:'Login session', required:true, placeholder:'Identifiant session'},
                         {key:'mailCnto', label:'Mail CONNECTEO', required:true, email:true, placeholder:'prenom.nom@connecteo'},
                         {key:'login', label:'Login YAS', need:'loginYasBesoin', placeholder:'Identifiant YAS'},
                         {key:'mailYas', label:'Mail YAS', need:'mailYasBesoin', email:true, placeholder:'Adresse YAS'},
                       ].map(field => {
                         const needed = !field.need || Boolean(account[field.need])
-                        const filled = hasValue(account[field.key]) && (!field.email || isValidEmail(account[field.key]))
+                        const filled = hasValue(account[field.key]) && !/^x$/i.test(String(account[field.key]).trim()) && (!field.email || isValidEmail(account[field.key]))
                         const state = !needed ? 'neutral' : filled ? 'done' : 'pending'
                         const update = (key,value) => {
                           setHroAccountValues(current => ({...current,[item.id]:{...account,...current[item.id],[key]:value}}))
