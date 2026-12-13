@@ -244,7 +244,7 @@ def formation_options(user=Depends(formation_access)):
     with connect() as db:
         return {
             "formateurs":[{"id":t["id"],"nom_prenom":t["nom_prenom"],"poles":authorized_poles_for_user(t)} for t in db.execute("SELECT id,nom_prenom,role,pole FROM utilisateurs WHERE role='formateur' AND is_active AND registration_status='approved' ORDER BY nom_prenom").fetchall()],
-            "collaborateurs":[c for c in db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,cf.pole,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
+            "collaborateurs":[c for c in db.execute(f"""SELECT DISTINCT ic.matricule_cnto AS matricule,ic.nom_fpr AS fpr,cf.pole,ic.formation_necessaire,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
             FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
             WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ({ELIGIBLE_FPR})
             AND NOT EXISTS (SELECT 1 FROM public.suivi_formation sf WHERE sf.matricule=ic.matricule_cnto AND sf.fpr=ic.nom_fpr)
