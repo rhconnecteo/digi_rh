@@ -50,10 +50,10 @@ SELF_EDITABLE_COLUMNS = tuple(
 
 
 def _require_rh(user: dict[str, object]) -> None:
-    if user["role"] != "rh":
+    if user["role"] not in {"rh", "hrbp"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Cette étape est réservée au compte RH.",
+            detail="Cette étape est réservée aux comptes RH et HRBP.",
         )
 
 
@@ -154,7 +154,7 @@ def _ensure_collaborator_access(
     collaborator: dict[str, object],
 ) -> None:
     nom_fpr = collaborator.get("nom_fpr")
-    if user["role"] in {"admin", "rh"} and (
+    if user["role"] in {"admin", "rh", "hrbp", "hro"} and (
         not isinstance(nom_fpr, str) or not nom_fpr.strip()
     ):
         return
@@ -245,7 +245,8 @@ def list_identifications(
     user: CurrentUser,
     nom_fpr: str | None = Query(default=None, min_length=1),
 ) -> list[IdentificationCollaborateurResponse]:
-    _require_rh(user)
+    if user["role"] not in {"rh", "hrbp", "hro"}:
+        raise HTTPException(403, "Accès réservé aux comptes RH, HRBP et HRO.")
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
             conditions = []
@@ -276,7 +277,7 @@ def list_identifications(
                 pole_filter = authorized_poles_for_user(user)
                 where_clause = ""
                 if pole_filter is not None:
-                    if user["role"] == "rh":
+                    if user["role"] in {"rh", "hrbp", "hro"}:
                         if pole_filter:
                             where_clause = """
                                 WHERE NULLIF(BTRIM(identification_collaborateur.nom_fpr), '') IS NULL
@@ -538,7 +539,8 @@ async def import_xlsx(
     request: Request,
     user: CurrentUser,
 ) -> dict[str, list[list[str]]]:
-    _require_rh(user)
+    if user["role"] not in {"rh", "hrbp", "hro"}:
+        raise HTTPException(403, "Accès réservé aux comptes RH, HRBP et HRO.")
     content_length = request.headers.get("content-length")
     if content_length:
         try:
@@ -644,7 +646,8 @@ def update_comptes_batch(
     payload: CompteCollaborateurBatchRequest,
     user: CurrentUser,
 ) -> list[IdentificationCollaborateurResponse]:
-    _require_rh(user)
+    if user["role"] not in {"rh", "hrbp", "hro"}:
+        raise HTTPException(403, "Accès réservé aux comptes RH, HRBP et HRO.")
     mail_events = []
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
@@ -829,7 +832,8 @@ def update_compte(
     payload: CompteCollaborateurRequest,
     user: CurrentUser,
 ) -> IdentificationCollaborateurResponse:
-    _require_rh(user)
+    if user["role"] not in {"rh", "hrbp", "hro"}:
+        raise HTTPException(403, "Accès réservé aux comptes RH, HRBP et HRO.")
     try:
         with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
