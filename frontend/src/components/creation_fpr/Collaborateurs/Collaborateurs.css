@@ -962,3 +962,17 @@
     width: 100%;
   }
 }
+
+/* Compact HRO account cards */
+.collaborator-bulk-row.collaborator-hro-row { display:grid; grid-template-columns:minmax(145px,1fr) repeat(4,minmax(0,1fr)); gap:12px; align-items:center; padding:12px 14px; min-height:0; }
+.hro-compact-field { display:grid; gap:5px; min-width:0; }
+.hro-field-heading { display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap; font-size:11px; font-weight:600; }
+.hro-compact-field > input { box-sizing:border-box; width:100%; min-width:0; height:34px; min-height:0; padding:6px 9px; border:1px solid #94a3b855; border-radius:9px; background:transparent; color:inherit; font:inherit; font-size:12px; }
+.hro-compact-field > input:disabled { opacity:.55; }
+.hro-need-toggle { display:inline-flex; align-items:center; gap:4px; font-size:10px; cursor:pointer; }
+.collaborator-hro-row .hro-need-toggle input[type=checkbox] { appearance:auto; width:13px; height:13px; min-width:13px; min-height:0; padding:0; margin:0; accent-color:#0b7a5e; box-shadow:none; }
+.hro-field-status { font-size:10px; font-weight:600; display:inline-flex; align-items:center; gap:4px; }
+.hro-field-status::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.hro-status-done { color:#0b7a5e; } .hro-status-pending { color:#b7791f; } .hro-status-neutral { color:#8491a3; } .hro-required { color:#dc4545; }
+@media(max-width:1200px){ .collaborator-bulk-row.collaborator-hro-row {grid-template-columns:repeat(2,minmax(0,1fr));} .collaborator-hro-row > .collaborator-bulk-check {grid-column:1/-1;} }
+@media(max-width:600px){ .collaborator-bulk-row.collaborator-hro-row {grid-template-columns:1fr;} }
