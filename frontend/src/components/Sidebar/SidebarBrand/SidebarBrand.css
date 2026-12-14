@@ -1,1 +1,7 @@
 .sidebar-brand{display:flex;align-items:center;gap:12px;min-height:50px}.brand-mark{width:50px;height:50px;flex:0 0 50px;display:grid;place-items:center;background:var(--mint);color:var(--mint-ink);border-radius:18px;box-shadow:var(--clay);font:700 26px var(--font-title)}.brand-text{font:700 24px var(--font-title);color:var(--ink);letter-spacing:-.03em}
+
+.sidebar .sidebar-brand{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;flex-shrink:0}
+.connecteo-brand{grid-column:1/-1;display:flex;justify-content:center;align-items:center;min-height:34px;background:#fff;border-radius:12px;padding:8px;box-shadow:var(--clay);color:#0b7a5e;font-weight:800;letter-spacing:.04em}
+.connecteo-brand img{width:100%;max-width:190px;height:auto;object-fit:contain}
+.sidebar.collapsed .sidebar-brand{grid-template-columns:1fr;justify-items:center}
+.sidebar.collapsed .connecteo-brand{width:100%;padding:4px;font-size:8px;box-sizing:border-box}
