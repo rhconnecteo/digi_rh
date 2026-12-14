@@ -5,3 +5,12 @@
 .connecteo-brand img{width:100%;max-width:190px;height:auto;object-fit:contain}
 .sidebar.collapsed .sidebar-brand{grid-template-columns:1fr;justify-items:center}
 .sidebar.collapsed .connecteo-brand{width:100%;padding:4px;font-size:8px;box-sizing:border-box}
+
+
+.sidebar .sidebar-brand{gap:8px 10px;padding:8px 4px 12px;grid-template-columns:auto 1fr}
+.sidebar .connecteo-brand{grid-row:1;grid-column:1/-1;background:transparent;box-shadow:none;border:0;padding:4px 0 8px;min-height:0}
+.sidebar .connecteo-brand img{max-width:190px;width:100%;height:auto}
+.sidebar .brand-mark{grid-row:2;width:36px;height:36px;flex-basis:36px;font-size:20px;border-radius:12px}
+.sidebar .brand-text{grid-row:2;font-size:22px}
+.sidebar.collapsed .sidebar-brand{grid-template-columns:1fr}
+.sidebar.collapsed .brand-mark{grid-column:1}
