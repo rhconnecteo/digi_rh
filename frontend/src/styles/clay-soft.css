@@ -183,3 +183,11 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 .app-shell :is(.health-workspace,.period-workspace) table{width:100%;border-collapse:separate;border-spacing:0}
 .app-shell :is(.health-workspace,.period-workspace) th{padding:12px;background:var(--bg)}
 .app-shell :is(.health-workspace,.period-workspace) td{padding:10px 12px}
+
+
+/* Clean Clay Soft: no decorative top rules on KPI surfaces. */
+.app-shell :is(.health-kpis,.period-kpis,.recruitment-metric-grid,.outils-it-metrics,.v360-kpis)>*{border-top:0!important;box-shadow:5px 6px 15px rgba(31,42,68,.08),-3px -3px 9px rgba(255,255,255,.75)!important}
+.app-shell :is(.health-kpis,.period-kpis)>*::before{border-top:0!important}
+.app-shell .health-kpis>*:nth-child(4){background:#e2f3e9!important}
+.app-shell .health-kpis>*:nth-child(5){background:#f9e0e3!important}
+.app-shell :is(.health-table,.period-table,.audit-journal,.outils-it-panel,.creation-fpr-panel){box-shadow:5px 6px 18px rgba(31,42,68,.07),-3px -3px 10px rgba(255,255,255,.7)!important}
