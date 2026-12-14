@@ -169,3 +169,17 @@ button,input,select,textarea{font-family:var(--font-body)!important}
 .app-shell .fpr-list-pdf-frame{display:block;width:100%;height:calc(100dvh - 100px)!important;min-height:560px!important;max-height:none!important;flex-shrink:0}
 .app-shell .fpr-signing-workspace .fpr-signing-pdf-frame{height:calc(100dvh - 100px)!important;min-height:560px!important;max-height:none!important}
 @media(max-height:650px){.app-shell .fpr-list-pdf-frame,.app-shell .fpr-signing-workspace .fpr-signing-pdf-frame{min-height:420px!important}}
+
+
+/* Shared Clay Soft surfaces for health, periods, training and audit. */
+.app-shell :is(.health-kpis,.period-kpis)>*{background:var(--surface);border-radius:var(--radius-kpi);box-shadow:var(--clay-large);padding:16px;min-width:0}
+.app-shell :is(.health-kpis,.period-kpis)>*:nth-child(4n+1){background:var(--sky)}
+.app-shell :is(.health-kpis,.period-kpis)>*:nth-child(4n+2){background:var(--mint-card)}
+.app-shell :is(.health-kpis,.period-kpis)>*:nth-child(4n+3){background:var(--butter)}
+.app-shell :is(.health-table,.period-table,.health-comment-modal,.formation-assignment,.audit-journal){border-radius:var(--radius-card);box-shadow:var(--card);background:var(--surface)}
+.app-shell :is(.health-workspace,.period-workspace,.audit-workspace) button:not(:disabled){border-radius:14px;transition:box-shadow .15s,transform .15s}
+.app-shell :is(.health-workspace,.period-workspace,.audit-workspace) button:not(:disabled):hover{box-shadow:var(--clay);transform:translateY(-1px)}
+.app-shell :is(.health-workspace,.period-workspace,.audit-workspace) button:disabled{cursor:not-allowed}
+.app-shell :is(.health-workspace,.period-workspace) table{width:100%;border-collapse:separate;border-spacing:0}
+.app-shell :is(.health-workspace,.period-workspace) th{padding:12px;background:var(--bg)}
+.app-shell :is(.health-workspace,.period-workspace) td{padding:10px 12px}
