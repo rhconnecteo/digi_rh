@@ -48,8 +48,6 @@ def ensure_schema():
                 db.execute(
                     f"ALTER TABLE public.{table} SET SCHEMA mouvement_plus"
                 )
-        # Preserve historical bigint rows rather than deleting or overwriting.
-        # Legacy tables are kept under mouvement_plus for easier maintenance.
         # Preserve old bigint records separately; never truncate or delete them.
         for table in ("mouvements_internes", "affiliations_sante", "visites_embauche"):
             column = db.execute("SELECT data_type FROM information_schema.columns WHERE table_schema='mouvement_plus' AND table_name=%s AND column_name='collaborateur_id'", (table,)).fetchone()
