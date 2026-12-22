@@ -82,13 +82,20 @@ async def audit_middleware(request: Request, call_next):
 
 
 @router.get("/evenements")
-def list_events(user: CurrentUser, limit: int = 100, offset: int = 0):
+def list_events(user: CurrentUser, limit: int = 100, offset: int = 0, include_total: bool = False):
     if user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Accès réservé à l'administrateur.")
     if not 1 <= limit <= 500 or offset < 0:
         raise HTTPException(status_code=422, detail="Pagination invalide.")
     with connect() as db:
-        return db.execute("""
+        if include_total:
+            # Both the page and total must reflect the same PostgreSQL snapshot.
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        rows = db.execute("""
             SELECT * FROM mouvement_plus.evenements ORDER BY date_evenement DESC, id DESC
             LIMIT %s OFFSET %s
         """, (limit, offset)).fetchall()
+        if include_total:
+            total = db.execute("SELECT COUNT(*) AS total FROM mouvement_plus.evenements").fetchone()["total"]
+            return {"items": rows, "total": total}
+        return rows

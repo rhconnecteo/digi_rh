@@ -142,3 +142,16 @@
 .audit-status{display:inline-block;border-radius:20px;padding:4px 8px;white-space:nowrap;font-weight:600}.audit-status.ok{background:#0b7a5e18;color:#0b7a5e}.audit-status.bad{background:#dc262618;color:#dc2626}
 
 .audit-workspace{flex:1;min-width:0;padding:24px}.audit-workspace .audit-journal{max-width:100%;min-height:300px}
+
+.audit-journal header,.audit-journal footer{flex-wrap:wrap}
+.audit-header-actions,.audit-page-size{display:flex;align-items:center;gap:10px}
+.audit-header-actions{flex-wrap:wrap;justify-content:flex-end}
+.audit-page-size{font-size:12px;font-weight:600;white-space:nowrap}
+.audit-page-size select{font:inherit;min-width:72px;padding:8px 10px;border:1px solid #0b7a5e55;border-radius:10px;color:inherit;background:var(--clay-surface,#fff);cursor:pointer}
+.audit-page-summary{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+.audit-page-number{font-weight:600}
+@media(max-width:560px){
+ .audit-journal header{align-items:flex-start}
+ .audit-header-actions{justify-content:flex-start}
+ .audit-page-summary{order:-1;width:100%}
+}
