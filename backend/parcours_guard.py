@@ -9,7 +9,7 @@ def ensure_parcours_open(db, *, identification_id=None, matricule=None, base_id=
         ) ORDER BY ic.id FOR UPDATE
     """,(identification_id,matricule,base_id)).fetchall()
     for row in rows:
-        if db.execute("SELECT 1 FROM public.visites_nouvelles_embauches WHERE identification_id=%s AND resultat='Inapte'",(row["id"],)).fetchone():
+        if db.execute("SELECT 1 FROM mouvement_plus.visites_nouvelles_embauches WHERE identification_id=%s AND resultat='Inapte'",(row["id"],)).fetchone():
             raise HTTPException(409,"Parcours clôturé : inaptitude médicale. Aucun traitement supplémentaire autorisé. Contactez le HSE.")
-    if base_id and db.execute("SELECT 1 FROM public.visites_embauche WHERE collaborateur_id=%s AND resultat='Inapte'",(base_id,)).fetchone():
+    if base_id and db.execute("SELECT 1 FROM mouvement_plus.visites_embauche WHERE collaborateur_id=%s AND resultat='Inapte'",(base_id,)).fetchone():
         raise HTTPException(409,"Parcours clôturé : inaptitude médicale. Aucun traitement supplémentaire autorisé.")

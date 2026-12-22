@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 
 from auth import CurrentUser
 from outils_it.router import _tool_deadline
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 from outils_it.schemas import (
     CollaborateurRetourOutilsResponse,
     RetourCommentaireRequest,
@@ -112,7 +112,7 @@ def _ensure_feedback_access(
 
 def _notify_feedback(collaborateur_id: UUID, actor_id: int) -> None:
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             recipients = connection.execute(
                 """
                 SELECT DISTINCT email FROM utilisateurs
@@ -138,7 +138,7 @@ def list_tool_feedback(user: CurrentUser) -> list[CollaborateurRetourOutilsRespo
     if user.get("role") not in PRIVILEGED_ROLES | {"manager"}:
         raise HTTPException(status_code=403, detail="Accès non autorisé.")
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             query = f"""
                 SELECT
                     ic.id AS collaborateur_id,
@@ -259,7 +259,7 @@ def save_tool_feedback(
     background_tasks: BackgroundTasks,
 ) -> RetourCommentaireResponse:
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 _ensure_feedback_access(connection, user, collaborateur_id)
                 ensure_parcours_open(connection,identification_id=collaborateur_id)
@@ -321,7 +321,7 @@ def save_mail_feedback(
     background_tasks: BackgroundTasks,
 ) -> RetourCommentaireResponse:
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 _ensure_feedback_access(connection, user, collaborateur_id)
                 ensure_parcours_open(connection,identification_id=collaborateur_id)

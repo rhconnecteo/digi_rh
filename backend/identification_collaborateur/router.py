@@ -11,7 +11,7 @@ from auth import (
     CurrentUser,
     authorized_poles_for_user,
 )
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 from workflow_notifications import notify_workflow
 from identification_collaborateur.schemas import (
     CompteCollaborateurBatchRequest,
@@ -181,7 +181,7 @@ def list_linked_identifications(
     nom_fpr: str | None = Query(default=None, min_length=1),
 ) -> list[IdentificationCollaborateurLieResponse]:
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             pole_filter = authorized_poles_for_user(user)
             if nom_fpr:
                 resolved_fpr_name = _resolve_fpr_name(connection, user, nom_fpr)
@@ -262,7 +262,7 @@ def export_linked_xlsx(user: CurrentUser, nom_fpr: str | None = Query(default=No
     from fastapi.responses import StreamingResponse
     _require_rh(user)
     poles = authorized_poles_for_user(user)
-    with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+    with connect_application(_get_database_url(), row_factory=dict_row) as connection:
         columns = ", ".join("ic."+c for c in DATA_COLUMNS)
         params = []
         where = ["NULLIF(BTRIM(ic.nom_fpr), '') IS NOT NULL"]
@@ -309,7 +309,7 @@ def list_identifications(
     if user["role"] not in {"rh", "hrbp", "hro"}:
         raise HTTPException(403, "Accès réservé aux comptes RH, HRBP et HRO.")
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             conditions = []
             parameters: list[object] = []
             if nom_fpr == "__non_rattache__":
@@ -402,7 +402,7 @@ def get_my_identification(
     user: CurrentUser,
 ) -> IdentificationCollaborateurResponse | None:
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             row = _one_my_profile(connection, str(user["username"]))
     except HTTPException:
         raise
@@ -444,7 +444,7 @@ def create_my_identification(
         }
     )
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 connection.execute(
                     "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
@@ -494,7 +494,7 @@ def update_my_identification(
     values = payload.model_dump()
     assignments = ", ".join(f"{column} = %s" for column in SELF_EDITABLE_COLUMNS)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 collaborator = _one_my_profile(connection, str(user["username"]))
                 if collaborator is None:
@@ -640,7 +640,7 @@ def update_rattachements_batch(
 ) -> list[IdentificationCollaborateurResponse]:
     _require_rh(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 selected_fpr_name = (
                     _resolve_fpr_name(connection, user, payload.nom_fpr)
@@ -712,7 +712,7 @@ def update_comptes_batch(
         raise HTTPException(403, "Accès réservé aux comptes RH, HRBP et HRO.")
     mail_events = []
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 updated_rows = []
                 for item in payload.collaborateurs:
@@ -771,7 +771,7 @@ def create_identification(
 ) -> IdentificationCollaborateurResponse:
     _require_rh(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 values = payload.model_dump()
                 if payload.nom_fpr:
@@ -820,7 +820,7 @@ def update_rattachement(
 ) -> IdentificationCollaborateurResponse:
     _require_rh(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 collaborator = connection.execute(
                     """
@@ -901,7 +901,7 @@ def update_compte(
     if user["role"] not in {"rh", "hrbp", "hro"}:
         raise HTTPException(403, "Accès réservé aux comptes RH, HRBP et HRO.")
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 collaborator = connection.execute(
                     """

@@ -20,6 +20,7 @@ from auth import router as auth_router
 from creation_fpr.migrations import ensure_creation_fpr_schema
 from creation_fpr.router import router as creation_fpr_router
 from database import psycopg_connection_url
+from schema_migration import migrate_application_schema
 from docs_auth import verify_docs_credentials
 from identification_collaborateur.router import router as identification_collaborateur_router
 from identification_collaborateur.migrations import ensure_identification_collaborateur_schema
@@ -37,6 +38,9 @@ async def lifespan(_app: FastAPI):
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise RuntimeError("La variable DATABASE_URL n'est pas configurée.")
+
+    # Move tables before module migrations can create empty replacements.
+    migrate_application_schema(database_url)
 
     try:
         ensure_auth_schema(database_url)

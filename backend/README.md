@@ -182,3 +182,58 @@ Uvicorn affiche l'erreur PostgreSQL et ne démarre pas l'API.
 ## Matricule et récupération du compte administrateur
 
 Dans backend/.env, configurez FPR_ADMIN_MATRICULE avec le matricule réel de l'administrateur, ainsi que FPR_ADMIN_USERNAME et FPR_ADMIN_PASSWORD (12 caractères minimum). Au démarrage, le compte configuré est recréé s'il est absent. Un compte existant sans matricule reçoit le matricule configuré ; son mot de passe existant n'est pas remplacé. Ne publiez jamais ces secrets. Les autres comptes doivent recevoir un matricule validé par l'administration avant de pouvoir se connecter.
+
+## Migration PostgreSQL : schéma `mouvement_plus`
+
+Au démarrage, avant les migrations des modules, le backend déplace uniquement
+les relations recensées dans `schema_migration.APPLICATION_TABLES` (FPR,
+recrutement, identification, utilisateurs, outils IT, mouvements, affiliations,
+visites, périodes et formation), ainsi que son journal `audit.evenements` vers
+`mouvement_plus.evenements`. Les anciennes tables `fpr_users` et
+`*_legacy_bigint` sont préservées si elles existent. `public.base` reste la
+table partagée de référence ; aucune autre table des applications de la base
+n'est déplacée. Les colonnes des tables déplacées partent avec leur table ;
+la structure de `public.base` n'est pas changée par le transfert.
+
+Le transfert utilise `ALTER TABLE … SET SCHEMA` dans une seule transaction.
+Il conserve les enregistrements, index, contraintes et séquences appartenant
+aux tables. Si une relation du même nom existe dans les deux schémas, le
+transfert échoue sans écrasement. L'utilisateur PostgreSQL doit être propriétaire
+des tables (ou disposer des droits nécessaires), pouvoir créer le schéma et
+y avoir les droits USAGE et CREATE. Le chemin de recherche est configuré
+uniquement pour les connexions Digi_RH ; aucune modification globale de la
+base ni de l'utilisateur PostgreSQL n'est effectuée.
+
+### Déploiement
+
+1. Faire une sauvegarde complète de la base (pgAdmin : clic droit sur la base,
+   **Backup**, format Custom), puis restaurer sur une base de test séparée.
+2. Arrêter l'ancien backend et éviter les écritures pendant la migration.
+   Vérifier auparavant que les scripts ou applications externes ne dépendent
+   pas des anciens noms `public.<table>` ou `audit.evenements`.
+3. Mettre à jour le code et configurer `DATABASE_URL` sur la base de test.
+   Lancer le backend et vérifier les journaux, les écrans et les comptages.
+4. Après validation et sauvegarde récente de la production, faire la même
+   opération sur la base cible. Avec Docker Compose, depuis le dossier du projet :
+   `docker compose stop backend`, `git pull --ff-only origin main`,
+   `docker compose up -d --build backend`, puis `docker compose logs -f backend`.
+   Les modules ne recréent pas les tables dans public.
+
+Dans pgAdmin, Query Tool sur la base cible, vérifier :
+
+```sql
+SELECT table_schema, table_name
+FROM information_schema.tables
+WHERE table_type = 'BASE TABLE'
+  AND table_schema IN ('public', 'mouvement_plus', 'audit')
+ORDER BY table_schema, table_name;
+
+SELECT to_regclass('public.base') AS base_partagee;
+```
+
+D'autres tables sans rapport avec Digi_RH peuvent rester dans public ou audit.
+Les requêtes Power BI ou scripts externes doivent utiliser les nouveaux noms
+qualifiés. Sauvegarder avant tout déploiement ; en cas d'erreur, ne pas
+supprimer les relations en conflit. Le retour à une ancienne version exige
+aussi un retour de schéma contrôlé ou la restauration de la sauvegarde ; un
+simple retour du code n'est pas suffisant.

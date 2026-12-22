@@ -1,5 +1,6 @@
 import logging
 import psycopg
+from database import connect_application
 from psycopg.rows import dict_row
 from creation_fpr.notifications import send_application_notification
 
@@ -7,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 def notify_workflow(database_url, event, reference, nom_fpr=None):
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as connection:
+        with connect_application(database_url, row_factory=dict_row) as connection:
             roles = ['rh'] if event == 'recruitment' else ['it'] if event == 'mail' else []
             rows = connection.execute("""
                 SELECT DISTINCT u.email FROM utilisateurs u

@@ -16,7 +16,7 @@ from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Request,
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from psycopg.rows import dict_row
 
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification"])
@@ -230,7 +230,7 @@ def _migrate_legacy_users(connection: psycopg.Connection) -> None:
 
 def ensure_auth_schema(database_url: str) -> None:
     _session_secret()
-    with psycopg.connect(
+    with connect_application(
         psycopg_connection_url(database_url),
         row_factory=dict_row,
     ) as connection:
@@ -585,7 +585,7 @@ def get_current_user(request: Request) -> dict[str, object]:
         )
 
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             user = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
@@ -633,7 +633,7 @@ def login(
 ) -> dict[str, object]:
     _session_secret()
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             user = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
@@ -673,7 +673,7 @@ def logout(request: Request, response: Response) -> None:
     session = _decode_session_token(token) if token else None
     if session is not None:
         try:
-            with psycopg.connect(_database_url()) as connection:
+            with connect_application(_database_url()) as connection:
                 connection.execute(
                     """
                     UPDATE utilisateurs
@@ -699,7 +699,7 @@ def logout(request: Request, response: Response) -> None:
 @router.get("/me")
 def current_user(user: CurrentUser) -> dict[str, object]:
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             profile = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
@@ -751,7 +751,7 @@ def update_profile(
         values.append(_hash_password(payload.password))
     values.append(user["id"])
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             target = connection.execute("SELECT role, pole, matricule, registration_matricule FROM utilisateurs WHERE id = %s FOR UPDATE", (user_id,)).fetchone()
             if target and _normalize_role(target["role"]) == "admin" and (payload.role is not None or payload.is_active is False):
                 raise HTTPException(status_code=400, detail="Le rôle et l’activation administrateur sont protégés.")
@@ -796,7 +796,7 @@ def list_users(user: CurrentUser) -> list[dict[str, object]]:
     if user["role"] != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès réservé à l'administration.")
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             users = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, nom_prenom AS display_name,
@@ -823,7 +823,7 @@ def create_user(payload: CreateUserRequest, user: CurrentUser) -> dict[str, obje
             detail="Attribuez au moins un pôle à chaque compte Demandeur.",
         )
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             created = connection.execute(
                 """
                 INSERT INTO utilisateurs (
@@ -916,7 +916,7 @@ def update_user(
         )
     values.extend([user_id, payload.registration_status is not None or payload.is_active is None, payload.registration_status is not None])
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             previous = connection.execute("SELECT nom_utilisateur FROM utilisateurs WHERE id = %s FOR UPDATE", (user_id,)).fetchone()
             updated = connection.execute(
                 f"""
@@ -962,7 +962,7 @@ def delete_user(user_id: int, user: CurrentUser) -> dict[str, object]:
         )
 
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             account = connection.execute(
                 """
                 SELECT id, nom_utilisateur AS username, role, is_active
@@ -1041,7 +1041,7 @@ def register(payload: RegistrationRequest) -> dict[str, str]:
     if payload.role in {"demandeur", "dirop", "formateur", "hrbp"} and not poles:
         raise HTTPException(status_code=422, detail="Choisissez au moins un pôle.")
     try:
-        with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_database_url(), row_factory=dict_row) as connection:
             connection.execute(
                 """
                 INSERT INTO utilisateurs
