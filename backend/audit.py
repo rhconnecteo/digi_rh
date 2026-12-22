@@ -10,21 +10,20 @@ from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from auth import CurrentUser, get_current_user
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 
 router = APIRouter(prefix="/api/audit", tags=["Audit"])
 logger = logging.getLogger(__name__)
 
 
 def connect():
-    return psycopg.connect(psycopg_connection_url(os.environ["DATABASE_URL"]), row_factory=dict_row)
+    return connect_application(psycopg_connection_url(os.environ["DATABASE_URL"]), row_factory=dict_row)
 
 
 def ensure_audit_schema():
     with connect() as db:
-        db.execute("CREATE SCHEMA IF NOT EXISTS audit")
         db.execute("""
-            CREATE TABLE IF NOT EXISTS audit.evenements (
+            CREATE TABLE IF NOT EXISTS mouvement_plus.evenements (
                 id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                 date_evenement timestamptz NOT NULL DEFAULT now(),
                 requete_id uuid NOT NULL,
@@ -37,14 +36,14 @@ def ensure_audit_schema():
                 duree_ms integer NOT NULL
             )
         """)
-        db.execute("ALTER TABLE audit.evenements ADD COLUMN IF NOT EXISTS cible text")
-        db.execute("CREATE INDEX IF NOT EXISTS audit_evenements_date_idx ON audit.evenements (date_evenement DESC)")
+        db.execute("ALTER TABLE mouvement_plus.evenements ADD COLUMN IF NOT EXISTS cible text")
+        db.execute("CREATE INDEX IF NOT EXISTS audit_evenements_date_idx ON mouvement_plus.evenements (date_evenement DESC)")
 
 
 def record_event(actor, method, route, status, elapsed, cible=None):
     with connect() as db:
         db.execute("""
-            INSERT INTO audit.evenements
+            INSERT INTO mouvement_plus.evenements
             (requete_id, utilisateur_id, utilisateur, role, methode, route, statut_http, duree_ms, cible)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
         """, (uuid4(), str(actor["id"]) if actor else None,
@@ -90,6 +89,6 @@ def list_events(user: CurrentUser, limit: int = 100, offset: int = 0):
         raise HTTPException(status_code=422, detail="Pagination invalide.")
     with connect() as db:
         return db.execute("""
-            SELECT * FROM audit.evenements ORDER BY date_evenement DESC, id DESC
+            SELECT * FROM mouvement_plus.evenements ORDER BY date_evenement DESC, id DESC
             LIMIT %s OFFSET %s
         """, (limit, offset)).fetchall()

@@ -1,4 +1,5 @@
 import psycopg
+from database import connect_application
 
 
 INITIAL_TOOLS = (
@@ -95,7 +96,7 @@ INITIAL_TOOLS = (
 
 
 def ensure_it_tools_schema(database_url: str) -> None:
-    with psycopg.connect(database_url) as connection:
+    with connect_application(database_url) as connection:
         with connection.transaction():
             connection.execute(
                 """

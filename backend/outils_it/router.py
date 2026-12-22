@@ -9,7 +9,7 @@ from fastapi import BackgroundTasks, APIRouter, HTTPException, status
 from psycopg.rows import dict_row
 
 from auth import CurrentUser
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 from workflow_notifications import notify_workflow
 from outils_it.schemas import (
     CollaborateurOutilsITResponse,
@@ -70,12 +70,12 @@ def _database_error(error: psycopg.Error, action: str) -> HTTPException:
 def list_it_collaborators(user: CurrentUser) -> list[CollaborateurOutilsITResponse]:
     _require_it(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             rows = connection.execute(
                 """
                 SELECT
                     ic.id AS collaborateur_id,
-                    EXISTS (SELECT 1 FROM public.visites_nouvelles_embauches v WHERE v.identification_id=ic.id AND v.resultat='Inapte') AS inapte,
+                    EXISTS (SELECT 1 FROM mouvement_plus.visites_nouvelles_embauches v WHERE v.identification_id=ic.id AND v.resultat='Inapte') AS inapte,
                     ic.matricule_cnto AS matricule,
                     ic.nom,
                     ic.prenom,
@@ -199,7 +199,7 @@ def list_it_collaborators(user: CurrentUser) -> list[CollaborateurOutilsITRespon
 def list_tool_catalog(user: CurrentUser) -> list[OutilCatalogResponse]:
     _require_it(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             rows = connection.execute(
                 """
                 SELECT id, nom, actif
@@ -225,7 +225,7 @@ def create_catalog_tool(
 ) -> OutilCatalogResponse:
     _require_it(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             row = connection.execute(
                 """
                 INSERT INTO catalogue_outils_it (nom)
@@ -257,7 +257,7 @@ def update_catalog_tool(
 ) -> OutilCatalogResponse:
     _require_it(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             row = connection.execute(
                 """
                 UPDATE catalogue_outils_it
@@ -296,7 +296,7 @@ def delete_catalog_tool(
 ) -> None:
     _require_it(user)
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             row = connection.execute(
                 """
                 DELETE FROM catalogue_outils_it
@@ -347,7 +347,7 @@ def save_it_case(
         dossier_date_fin = None
 
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             with connection.transaction():
                 collaborator = connection.execute(
                     """

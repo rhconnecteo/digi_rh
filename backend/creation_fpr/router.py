@@ -27,7 +27,7 @@ from creation_fpr.schemas import (
     SignatureUpdateRequest,
 )
 from creation_fpr.service import calculate_hiring_date, generate_fpr_reference
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 from workflow_notifications import notify_workflow, safely_notify
 
 logger = logging.getLogger(__name__)
@@ -257,7 +257,7 @@ def _notify_next_signature_stage(
         return
 
     try:
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -320,7 +320,7 @@ def _notify_next_signature_stage(
 
 def _notify_rh_preparation(database_url: str, fpr: dict[str, object]) -> None:
     try:
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -371,7 +371,7 @@ def list_creation_fpr(current_user: CurrentUser) -> list[CreationFprResponse]:
 
     try:
         pole_filter = authorized_pole_filter(current_user)
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -416,7 +416,7 @@ def list_fonctions_fpr(current_user: CurrentUser) -> list[FonctionFprOption]:
 
     try:
         pole_filter = authorized_pole_filter(current_user)
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -472,7 +472,7 @@ def create_fonction_fpr(
         )
 
     try:
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -551,7 +551,7 @@ def get_creation_fpr(fpr_id: UUID, current_user: CurrentUser) -> CreationFprResp
         if pole_filter:
             where_clause += f" AND {pole_filter[0]}"
             parameters += tuple(pole_filter[1])
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -623,7 +623,7 @@ def create_creation_fpr(
         ) from error
 
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as connection:
+        with connect_application(database_url, row_factory=dict_row) as connection:
             function_option = connection.execute(
                 """
                 SELECT fonction, rattachement AS direction, pole, niveau
@@ -720,7 +720,7 @@ def update_creation_fpr_rh_preparation(
         )
 
     try:
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -835,7 +835,7 @@ def update_creation_fpr_signature(
         )
 
     try:
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -1023,7 +1023,7 @@ def preview_creation_fpr_signature(
         if pole_filter:
             where_clause += f" AND {pole_filter[0]}"
             parameters += tuple(pole_filter[1])
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -1138,7 +1138,7 @@ def download_creation_fpr_pdf(
         if pole_filter:
             where_clause += f" AND {pole_filter[0]}"
             parameters += tuple(pole_filter[1])
-        with psycopg.connect(
+        with connect_application(
             psycopg_connection_url(database_url),
             row_factory=dict_row,
         ) as connection:
@@ -1188,7 +1188,7 @@ def download_creation_fpr_pdf(
 @router.put("/{fpr_id}/correction", response_model=CreationFprResponse)
 def correct_refused_fpr(fpr_id: UUID, payload: CreationFprRequest, current_user: CurrentUser, background_tasks: BackgroundTasks):
     database_url = psycopg_connection_url(os.environ["DATABASE_URL"])
-    with psycopg.connect(database_url, row_factory=dict_row) as connection:
+    with connect_application(database_url, row_factory=dict_row) as connection:
         old = connection.execute("SELECT * FROM creation_fpr WHERE id=%s FOR UPDATE", (fpr_id,)).fetchone()
         if not old:
             raise HTTPException(404, "FPR introuvable.")
@@ -1226,7 +1226,7 @@ def correct_refused_fpr(fpr_id: UUID, payload: CreationFprRequest, current_user:
 
 def _notify_refusal(database_url, fpr, role):
     from creation_fpr.notifications import send_application_notification
-    with psycopg.connect(psycopg_connection_url(database_url), row_factory=dict_row) as connection:
+    with connect_application(psycopg_connection_url(database_url), row_factory=dict_row) as connection:
         row = connection.execute("SELECT * FROM creation_fpr WHERE id=%s", (fpr["id"],)).fetchone()
         ids = {row.get("compte_demandeur_id")}
         for stage in _signature_sequence_for_fpr(row)[:_SIGNATURE_ROLES_BY_STAGE[role]]:

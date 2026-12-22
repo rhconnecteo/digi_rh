@@ -4,7 +4,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 import psycopg
 from psycopg.rows import dict_row
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 from auth import authorized_poles_for_user
 from creation_fpr.notifications import send_application_notification
 
@@ -12,8 +12,7 @@ logger = logging.getLogger(__name__)
 
 def check_periods(database_url):
     today = datetime.now(ZoneInfo("Indian/Antananarivo")).date()
-    with psycopg.connect(psycopg_connection_url(database_url), row_factory=dict_row) as db:
-        db.execute("CREATE SCHEMA IF NOT EXISTS mouvement_plus")
+    with connect_application(psycopg_connection_url(database_url), row_factory=dict_row) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS mouvement_plus.rappels_pe_pp (
             suivi_id bigint NOT NULL, echeance date NOT NULL, utilisateur_id text NOT NULL,
             envoye_le timestamptz NOT NULL DEFAULT now(),

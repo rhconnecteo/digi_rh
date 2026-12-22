@@ -10,7 +10,7 @@ from parcours_guard import ensure_parcours_open
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from auth import get_current_user
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 
 router = APIRouter(prefix="/api/rh-mouvements")
 
@@ -20,34 +20,10 @@ def rh_only(user=Depends(get_current_user)):
     return user
 
 def connect():
-    return psycopg.connect(psycopg_connection_url(os.environ["DATABASE_URL"]), row_factory=dict_row)
+    return connect_application(psycopg_connection_url(os.environ["DATABASE_URL"]), row_factory=dict_row)
 
 def ensure_schema():
     with connect() as db:
-        # Move existing data in-place. PostgreSQL keeps indexes, FKs and identity
-        # sequences attached to the moved tables. This migration is idempotent.
-        db.execute("CREATE SCHEMA IF NOT EXISTS mouvement_plus")
-        for table in (
-            "affiliations_sante", "affiliations_ascoma",
-            "visites_nouvelles_embauches", "visites_embauche",
-            "mouvements_internes", "suivi_pe_pp", "historique_pe_pp",
-            "suivi_formation", "rappels_pe_pp",
-        ):
-            if db.execute(
-                "SELECT to_regclass(%s) IS NOT NULL AS exists",
-                (f"public.{table}",),
-            ).fetchone()["exists"]:
-                if db.execute(
-                    "SELECT to_regclass(%s) IS NOT NULL AS exists",
-                    (f"mouvement_plus.{table}",),
-                ).fetchone()["exists"]:
-                    raise RuntimeError(
-                        f"Migration ambigüe : public.{table} et mouvement_plus.{table} "
-                        "existent tous les deux. Vérifiez manuellement avant de poursuivre."
-                    )
-                db.execute(
-                    f"ALTER TABLE public.{table} SET SCHEMA mouvement_plus"
-                )
         # Preserve old bigint records separately; never truncate or delete them.
         for table in ("mouvements_internes", "affiliations_sante", "visites_embauche"):
             column = db.execute("SELECT data_type FROM information_schema.columns WHERE table_schema='mouvement_plus' AND table_name=%s AND column_name='collaborateur_id'", (table,)).fetchone()

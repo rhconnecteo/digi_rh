@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 from psycopg.rows import dict_row
 
 from auth import CurrentUser, authorized_pole_filter, user_has_authorized_pole
-from database import psycopg_connection_url
+from database import connect_application, psycopg_connection_url
 from recrutement.schemas import (
     ProcessusRecrutementRequest,
     ProcessusRecrutementResponse,
@@ -114,7 +114,7 @@ def _get_database_url() -> str:
 @router.get("", response_model=list[ProcessusRecrutementResponse])
 def list_recruitment_processes(user: CurrentUser) -> list[ProcessusRecrutementResponse]:
     try:
-        with psycopg.connect(_get_database_url(), row_factory=dict_row) as connection:
+        with connect_application(_get_database_url(), row_factory=dict_row) as connection:
             query = RECRUITMENT_SELECT + f" WHERE ({ELIGIBLE_FPR}) AND COALESCE(cf.type_de_recrutement,'') NOT IN ('Nomination au poste','CDD-sation','CDI-sation')"
             parameters: tuple[object, ...] = ()
             pole_filter = authorized_pole_filter(user, "cf.pole")
@@ -159,7 +159,7 @@ def save_recruitment_process(
     database_url = _get_database_url()
 
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as connection:
+        with connect_application(database_url, row_factory=dict_row) as connection:
             with connection.transaction():
                 connection.execute(
                     "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
