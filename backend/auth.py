@@ -576,6 +576,11 @@ def _public_user(user: dict[str, object]) -> dict[str, object]:
 
 
 def get_current_user(request: Request) -> dict[str, object]:
+    # The HTTP audit middleware and the endpoint share this request scope.
+    # Never reuse authentication across HTTP requests or sessions.
+    cached = getattr(request.state, "_digirh_authenticated_user", None)
+    if cached is not None:
+        return cached
     token = request.cookies.get(_session_cookie_name(request))
     session = _decode_session_token(token) if token else None
     if session is None:
@@ -611,6 +616,7 @@ def get_current_user(request: Request) -> dict[str, object]:
         )
     user["role"] = _normalize_role(user["role"])
     user["poles"] = _parse_user_poles(user.get("pole"))
+    request.state._digirh_authenticated_user = user
     return user
 
 

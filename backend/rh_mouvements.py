@@ -1,13 +1,13 @@
-from auth import user_has_authorized_pole, authorized_poles_for_user
+from auth import user_has_authorized_pole, authorized_poles_for_user, authorized_pole_filter
 import os
 import calendar
 from datetime import date, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 from parcours_guard import ensure_parcours_open
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from auth import get_current_user
 from database import connect_application, psycopg_connection_url
@@ -100,6 +100,9 @@ def ensure_schema():
         db.execute("ALTER TABLE mouvement_plus.suivi_formation ADD COLUMN IF NOT EXISTS date_affectation timestamptz, ADD COLUMN IF NOT EXISTS date_resultat timestamptz, ADD COLUMN IF NOT EXISTS date_validation timestamptz")
         db.execute("ALTER TABLE mouvement_plus.suivi_formation ALTER COLUMN date_affectation SET DEFAULT now()")
         db.execute("""UPDATE mouvement_plus.suivi_formation SET decision=resultat_formateur WHERE decision=\'En cours\' AND resultat_formateur IN (\'Fin de formation\',\'Formation terminée\',\'Validée\',\'Non validée\',\'Abandon de formation\',\'Abandon de poste\',\'Formation non nécessaire\')""")
+        # Index the join used by the health and formation dashboards (Digi_RH only).
+        db.execute("CREATE INDEX IF NOT EXISTS digi_rh_identification_mat_fpr_idx ON mouvement_plus.identification_collaborateur (matricule_cnto, nom_fpr)")
+        db.execute("CREATE INDEX IF NOT EXISTS digi_rh_formation_formateur_date_idx ON mouvement_plus.suivi_formation (formateur_id, date_fin, id)")
 
 @router.get("/collaborateurs")
 def collaborateurs(q: str = "", user=Depends(rh_only)):
@@ -264,6 +267,71 @@ def formations(user=Depends(formation_access)):
             return db.execute(query+" WHERE EXISTS (SELECT 1 FROM creation_fpr cf WHERE cf.nom_fpr=sf.fpr AND LOWER(BTRIM(cf.pole))=ANY(%s::text[])) ORDER BY sf.date_fin,sf.id",([p.lower() for p in authorized_poles_for_user(user) or []],)).fetchall()
         return db.execute(query+" ORDER BY sf.date_fin,sf.id").fetchall()
 
+@router.get("/formations/dashboard")
+def formation_dashboard(
+    user=Depends(formation_access),
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str, Query(max_length=200)] = "",
+):
+    """One paginated response, with indicators calculated on all authorized rows.
+
+    Assignment choices are still available through /formations/options, but
+    are fetched only when opening the assignment form.
+    """
+    assigned = """SELECT sf.id::text AS id, sf.matricule, sf.fpr,
+        concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms, sf.formateur,
+        sf.date_debut, sf.date_fin, sf.resultat_formateur, sf.commentaire_formateur,
+        sf.decision, false AS pending, sf.id AS sort_id
+        FROM mouvement_plus.suivi_formation sf LEFT JOIN identification_collaborateur ic
+          ON ic.matricule_cnto=sf.matricule AND ic.nom_fpr=sf.fpr"""
+    params = []
+    if user["role"] == "formateur":
+        assigned += " WHERE sf.formateur_id=%s AND sf.resultat_formateur IS DISTINCT FROM 'Formation non nécessaire'"
+        params.append(user["id"])
+    elif user["role"] == "hrbp":
+        assigned += """ WHERE EXISTS (SELECT 1 FROM creation_fpr cf WHERE cf.nom_fpr=sf.fpr
+           AND LOWER(BTRIM(cf.pole))=ANY(%s::text[]))"""
+        params.append([p.lower() for p in authorized_poles_for_user(user) or []])
+
+    combined = assigned
+    if user["role"] != "formateur":
+        pole_filter = authorized_pole_filter(user, "cf.pole")
+        pending = f"""SELECT 'pending-' || c.matricule || '-' || c.fpr AS id,
+            c.matricule, c.fpr, c.nom_prenoms, NULL::text AS formateur,
+            NULL::date AS date_debut, NULL::date AS date_fin, 'À affecter' AS resultat_formateur,
+            NULL::text AS commentaire_formateur, 'À affecter' AS decision,
+            true AS pending, NULL::bigint AS sort_id
+          FROM (SELECT DISTINCT ic.matricule_cnto AS matricule, ic.nom_fpr AS fpr,
+                cf.pole, concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms
+            FROM identification_collaborateur ic JOIN creation_fpr cf ON cf.nom_fpr=ic.nom_fpr
+            WHERE NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL
+              AND ic.formation_necessaire IS TRUE AND ({ELIGIBLE_FPR})
+              AND NOT EXISTS (SELECT 1 FROM mouvement_plus.suivi_formation sf
+                  WHERE sf.matricule=ic.matricule_cnto AND sf.fpr=ic.nom_fpr)"""
+        if pole_filter:
+            pending += " AND (" + pole_filter[0] + ")"
+            params.extend(pole_filter[1])
+        combined += " UNION ALL " + pending + ") c"
+
+    ordering = "pending DESC, CASE WHEN pending THEN nom_prenoms END, date_fin NULLS LAST, sort_id, matricule, fpr"
+    with connect() as db:
+        return db.execute(f"""WITH data AS MATERIALIZED ({combined}),
+            filtered AS (SELECT * FROM data WHERE strpos(lower(concat_ws(' ',matricule,nom_prenoms,fpr,formateur,decision)),lower(%s))>0 OR %s=''),
+            page_rows AS (SELECT * FROM filtered ORDER BY {ordering} LIMIT %s OFFSET %s)
+            SELECT
+              (SELECT COALESCE(jsonb_agg(to_jsonb(p)-'sort_id' ORDER BY {ordering}), '[]'::jsonb) FROM page_rows p) AS items,
+              (SELECT count(*) FROM filtered) AS total,
+              jsonb_build_object(
+                'pending',count(*) FILTER (WHERE pending),
+                'assigned',count(*) FILTER (WHERE NOT pending),
+                'unplanned',count(*) FILTER (WHERE NOT pending AND decision='En cours' AND date_debut IS NULL),
+                'ongoing',count(*) FILTER (WHERE NOT pending AND decision='En cours' AND date_debut IS NOT NULL AND COALESCE(resultat_formateur,'') IN ('','En cours')),
+                'closed',count(*) FILTER (WHERE NOT pending AND decision IS DISTINCT FROM 'En cours')
+              ) AS kpis
+            FROM data""", (*params,q,q,page_size,offset)).fetchone()
+
+
 class FormationBatchCandidate(BaseModel):
     matricule: str = Field(min_length=1)
     fpr: str = Field(min_length=1)
@@ -405,13 +473,30 @@ def hse_only(user=Depends(get_current_user)):
 NOUVELLE_EMBAUCHE = """NULLIF(trim(ic.matricule_cnto),'') IS NOT NULL AND ic.date_embauche IS NOT NULL AND NULLIF(trim(ic.nom_fpr),'') IS NOT NULL"""
 
 @router.get("/sante/visites")
-def visites_embauche(organisme: Literal["OSTIE","FUNHECE"]="OSTIE",user=Depends(hse_only)):
-    with connect() as db:
-        return db.execute(f"""SELECT ic.id,ic.matricule_cnto AS matricule,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms,ic.date_embauche,ic.statut,v.date_visite,v.resultat,v.commentaire
+def visites_embauche(
+    organisme: Literal["OSTIE","FUNHECE"]="OSTIE", user=Depends(hse_only),
+    page_size: Annotated[int | None, Query(ge=1, le=100)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str, Query(max_length=200)] = "",
+):
+    statuts = ["CDI","CDD"] if organisme=="OSTIE" else ["INTERIMAIRE"]
+    base = f"""SELECT ic.id,ic.matricule_cnto AS matricule,concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms,ic.date_embauche,ic.statut,v.date_visite,v.resultat,v.commentaire
         FROM identification_collaborateur ic
         LEFT JOIN mouvement_plus.visites_nouvelles_embauches v ON v.identification_id=ic.id
-        WHERE {NOUVELLE_EMBAUCHE} AND translate(upper(trim(ic.statut)),'ÉÈ','EE') = ANY(%s)
-        ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""",(["CDI","CDD"] if organisme=="OSTIE" else ["INTERIMAIRE"],)).fetchall()
+        WHERE {NOUVELLE_EMBAUCHE} AND upper(translate(trim(ic.statut),'ÉÈéè','EEEE')) = ANY(%s)"""
+    with connect() as db:
+        if page_size is None:
+            return db.execute(base+" ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom",(statuts,)).fetchall()
+        return db.execute(f"""WITH data AS MATERIALIZED ({base}),
+            filtered AS (SELECT * FROM data WHERE strpos(lower(COALESCE(matricule,'')),lower(%s))>0
+                OR strpos(lower(COALESCE(nom_prenoms,'')),lower(%s))>0 OR %s=''),
+            page_rows AS (SELECT * FROM filtered ORDER BY date_embauche DESC,nom_prenoms,id LIMIT %s OFFSET %s)
+            SELECT (SELECT COALESCE(jsonb_agg(to_jsonb(p) ORDER BY date_embauche DESC,nom_prenoms,id),'[]'::jsonb) FROM page_rows p) AS items,
+                (SELECT count(*) FROM filtered) AS total,
+                jsonb_build_object('total',count(*),'done',count(*) FILTER (WHERE date_visite IS NOT NULL),
+                    'pending',count(*) FILTER (WHERE date_visite IS NULL),'apte',count(*) FILTER (WHERE resultat='Apte'),
+                    'inapte',count(*) FILTER (WHERE resultat='Inapte')) AS kpis FROM data""",
+            (statuts,q,q,q,page_size,offset)).fetchone()
 
 class VisiteEmbauche(BaseModel):
     effectuee: bool
@@ -435,35 +520,44 @@ def enregistrer_visite(identifiant:UUID,payload:VisiteEmbauche,user=Depends(hse_
         ON CONFLICT (identification_id) DO UPDATE SET resultat=EXCLUDED.resultat,auteur=EXCLUDED.auteur,commentaire=EXCLUDED.commentaire
         RETURNING date_visite,resultat,commentaire""",(identifiant,payload.resultat,str(user["id"]),commentaire)).fetchone()
 
-def beneficiaires_sante(db, organisme):
+def beneficiaires_sante(db, organisme, identifiant=None):
+    person_filter = " AND ic.id=%s" if identifiant is not None else ""
+    person_params = (identifiant,) if identifiant is not None else ()
     if organisme == "ASCOMA":
+        # Do not serialize every column (including documents/photos) to build family details.
+        family_fields = ("situation_matrimoniale", "nom_conjoint", *(
+            field for i in range(1,7) for field in (f"enfant_{i}",f"date_naissance_enfant_{i}")
+        ))
+        family_json = ", ".join(f"'{field}',ic.{field}" for field in family_fields)
         personnes = db.execute(f"""SELECT ic.id, ic.matricule_cnto AS matricule,
             concat_ws(' ',ic.nom,ic.prenom) AS nom_prenoms, ic.date_embauche, ic.statut,
-            to_jsonb(ic) AS famille
+            jsonb_build_object({family_json}) AS famille
             FROM identification_collaborateur ic
             WHERE {NOUVELLE_EMBAUCHE}
-            AND upper(trim(ic.statut)) IN ('CDI','CDD')
-            ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""").fetchall()
-        suivis = db.execute("SELECT identification_id AS collaborateur_id, beneficiaire, numero, etat, date_affiliation FROM mouvement_plus.affiliations_ascoma").fetchall()
+            AND upper(trim(ic.statut)) IN ('CDI','CDD'){person_filter}
+            ORDER BY ic.date_embauche DESC,ic.nom,ic.prenom""",person_params).fetchall()
+        suivis = db.execute("SELECT identification_id AS collaborateur_id, beneficiaire, numero, etat, date_affiliation FROM mouvement_plus.affiliations_ascoma" + (" WHERE identification_id=%s" if identifiant is not None else ""), person_params).fetchall()
         # Preserve previously recorded affiliations when the matricule matches uniquely.
         anciens = db.execute("""SELECT ic.id AS collaborateur_id, s.beneficiaire, s.numero, s.etat, s.date_affiliation
             FROM mouvement_plus.affiliations_sante s JOIN public.base b ON b.id=s.collaborateur_id
             JOIN identification_collaborateur ic ON ic.matricule_cnto=b.matricule
             WHERE s.organisme='ASCOMA'
             AND (SELECT count(*) FROM public.base b2 WHERE b2.matricule=b.matricule)=1
-            AND (SELECT count(*) FROM identification_collaborateur i2 WHERE i2.matricule_cnto=ic.matricule_cnto)=1""").fetchall()
+            AND (SELECT count(*) FROM identification_collaborateur i2 WHERE i2.matricule_cnto=ic.matricule_cnto)=1""" + person_filter,person_params).fetchall()
         suivis = anciens + suivis
     else:
-        personnes=db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut,to_jsonb(c) AS famille
+        personnes=db.execute("""SELECT c.id,c.matricule,c.nom_prenoms,c.date_embauche,c.statut
         FROM public.base c
-        WHERE c.date_depart IS NULL ORDER BY c.date_embauche DESC NULLS LAST,c.nom_prenoms""").fetchall()
-        suivis=db.execute("SELECT * FROM mouvement_plus.affiliations_sante WHERE organisme=%s",(organisme,)).fetchall()
+        WHERE c.date_depart IS NULL""" + (" AND c.id=%s" if identifiant is not None else "") +
+        " ORDER BY c.date_embauche DESC NULLS LAST,c.nom_prenoms",person_params).fetchall()
+        suivis=db.execute("SELECT * FROM mouvement_plus.affiliations_sante WHERE organisme=%s" +
+            (" AND collaborateur_id=%s" if identifiant is not None else ""), (organisme,*person_params)).fetchall()
     index={(s["collaborateur_id"],s["beneficiaire"]):s for s in suivis}
     resultat=[]
     for p in personnes:
         statut=(p["statut"] or "").strip().upper().replace("É","E")
         if statut not in (("INTERIMAIRE",) if organisme=="FUNHECE" else ("CDI","CDD")): continue
-        famille=p.pop("famille") or {}
+        famille=p.pop("famille",None) or {}
         membres=[("principal",p["nom_prenoms"],"Collaborateur",None)]
         if organisme=="ASCOMA":
             situation=(famille.get("situation_matrimoniale") or "").casefold().replace("é","e")
@@ -498,7 +592,7 @@ def save_affiliation(organisme:Literal["OSTIE","FUNHECE","ASCOMA"],identifiant:U
         # ASCOMA is a social protection record, independent of onboarding aptitude.
         if organisme != "ASCOMA":
             ensure_parcours_open(db,base_id=identifiant)
-        if not any(r["id"]==identifiant and r["beneficiaire"]==beneficiaire for r in beneficiaires_sante(db,organisme)):
+        if not any(r["id"]==identifiant and r["beneficiaire"]==beneficiaire for r in beneficiaires_sante(db,organisme,identifiant)):
             raise HTTPException(422,"Bénéficiaire non éligible.")
         numero=(payload.numero or "").strip() or None
         if organisme=="ASCOMA" and payload.etat=="Carte déjà reçue" and not numero:

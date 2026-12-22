@@ -87,15 +87,17 @@ function NotificationCenter({ user, onOpenPendingTask }) {
   const [registrations,setRegistrations]=useState([])
   useEffect(()=>{
     if(user.role!=="admin")return
-    let active=true;let previous=null
-    async function refresh(){try{const r=await fetch("/api/auth/users", { cache: "no-store" });if(!r.ok)return;const rows=await readJsonResponse(r);if(!active||!Array.isArray(rows))return;const pending=rows.filter(u=>u.registration_status==="pending");const ids=new Set(pending.map(u=>u.id));if(previous&&pending.some(u=>!previous.has(u.id)))playUiSound();previous=ids;setRegistrations(pending.map(u=>({id:"registration-"+u.id,destination:"administration",task:"Nouveau compte à valider",context:[u.display_name,u.registration_matricule,u.role].filter(Boolean).join(" · ")})))}catch{}}
+    let active=true;let previous=null;let inFlight=false
+    async function refresh(){if(inFlight||!active)return;inFlight=true;try{const r=await fetch("/api/auth/users", { cache: "no-store" });if(!r.ok)return;const rows=await readJsonResponse(r);if(!active||!Array.isArray(rows))return;const pending=rows.filter(u=>u.registration_status==="pending");const ids=new Set(pending.map(u=>u.id));if(previous&&pending.some(u=>!previous.has(u.id)))playUiSound();previous=ids;setRegistrations(pending.map(u=>({id:"registration-"+u.id,destination:"administration",task:"Nouveau compte à valider",context:[u.display_name,u.registration_matricule,u.role].filter(Boolean).join(" · ")})))}catch{}finally{inFlight=false}}
     refresh();const timer=setInterval(refresh,30000);window.addEventListener("fpr:tasks-changed",refresh);window.addEventListener("focus",refresh);return()=>{active=false;clearInterval(timer);window.removeEventListener("fpr:tasks-changed",refresh);window.removeEventListener("focus",refresh)}
   },[user])
   const [anomalies,setAnomalies]=useState([])
   useEffect(()=>{
     if(!['admin','rh','it','dirop'].includes(user.role)) return
-    let active=true
+    let active=true;let inFlight=false
     async function refresh(){
+      if(inFlight||!active)return
+      inFlight=true
       try{
         const response=await fetch('/api/test-outils', { cache: 'no-store' })
         if(!response.ok) return
@@ -104,7 +106,7 @@ function NotificationCenter({ user, onOpenPendingTask }) {
           ...(c.retour_mail_connecteo?.statut==='Ne fonctionne pas'?[{id:c.id+'-mail',nom:'Mail Connecteo',retour:c.retour_mail_connecteo}]:[]),
           ...c.outils.filter(t=>t.retour?.statut==='Ne fonctionne pas')
         ].map(t=>({id:'it-'+t.id,destination:'it-feedback',collaboratorId:c.id,task:t.nom+' — Ne fonctionne pas',context:[c.matricule,c.prenom,c.nom,t.retour?.commentaire].filter(Boolean).join(' · ')}))))
-      }catch{ /* Retry on next refresh. */ }
+      }catch{ /* Retry on next refresh. */ }finally{inFlight=false}
     }
     refresh()
     const timer=window.setInterval(refresh,30000)
@@ -125,7 +127,9 @@ function NotificationCenter({ user, onOpenPendingTask }) {
   const previousTaskIds = useRef(null)
 
   useEffect(() => {
-    if(user.role === "it") return
+    // Only the roles in the signature workflow (and RH onboarding) can
+    // have FPR notifications; the other role-specific effects remain active.
+    if(!['demandeur','finance','rh','dg','dirop'].includes(user.role)) return
     let active = true
     let requestController
 
