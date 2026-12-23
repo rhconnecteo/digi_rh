@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage, readJsonResponse } from '../../../api'
 import { playSuccessSound } from '../../../uiFeedback'
 import { isHroAccountComplete } from './hroRequirements'
+import { CollaboratorIcon, CollaboratorIconChip, CollaboratorFieldLabel } from './CollaboratorFieldIcons'
 import './Collaborateurs.css'
 
 const malagasyEthnicGroups = [
@@ -29,21 +30,22 @@ const languages = ['Anglais', 'Français', 'Allemand', 'Espagnol', 'Autre']
 const languageLevels = ['Débutant', 'Intermédiaire', 'Avancé']
 
 const sections = [
-  { id: 'collaborateur', label: 'Collaborateur', icon: '◉' },
-  { id: 'hrbp', label: 'Rattachement HRBP', icon: '⌖' },
-  { id: 'hro', label: 'Compte HRO', icon: '▤' },
-  { id: 'liste', label: 'Collaborateurs liés', icon: '♧' },
+  { id: 'collaborateur', label: 'Collaborateur', icon: 'user', tone: 'mint' },
+  { id: 'hrbp', label: 'Rattachement HRBP', icon: 'link', tone: 'sky' },
+  { id: 'hro', label: 'Compte HRO', icon: 'key', tone: 'lilac' },
+  { id: 'liste', label: 'Collaborateurs liés', icon: 'users', tone: 'aqua' },
 ]
 
 const collaboratorSections = [
-  { id: 'info', label: 'Info perso' },
-  { id: 'contact', label: 'Contact' },
-  { id: 'formation', label: 'Formation' },
+  { id: 'info', label: 'Informations personnelles', icon: 'badge', tone: 'sky' },
+  { id: 'contact', label: 'Coordonnées', icon: 'phone', tone: 'aqua' },
+  { id: 'formation', label: 'Formation', icon: 'cap', tone: 'lilac' },
 ]
 
 const personalGroups = [
   {
-    title: 'Informations personnelles',
+    title: 'Identité et état civil',
+    icon: 'badge', tone: 'sky', layout: 'identity',
     fields: [
       ['matricule_cnto', 'Matricule', 'matricule', true],
       ['statut', 'Statut', 'status', true],
@@ -52,19 +54,32 @@ const personalGroups = [
       ['sexe', 'Sexe', 'sex'],
       ['date_naissance', 'Date de naissance', 'date'],
       ['lieu_naissance', 'Lieu de naissance', 'text', true],
+      ['ethnie', 'Ethnie', 'ethnicity'],
+    ],
+  },
+  {
+    title: 'Documents et protection sociale',
+    icon: 'shield', tone: 'peach', layout: 'documents',
+    fields: [
       ['cin', 'Numéro CIN', 'text', true],
       ['date_cin', 'Date de délivrance CIN', 'date', true],
       ['lieu_delivrance_cin', 'Lieu de délivrance CIN', 'text', true],
-      ['adresse_actuelle', 'Adresse actuelle', 'text', true],
-      ['ethnie', 'Ethnie', 'ethnicity'],
-      ['situation_matrimoniale', 'Situation matrimoniale', 'situation'],
-      ['nom_conjoint', 'Nom du conjoint'],
-      ['date_mariage', 'Date de mariage', 'date'],
       ['cnaps', 'Numéro CNAPS'],
     ],
   },
   {
+    title: 'Adresse et situation familiale',
+    icon: 'home', tone: 'rose', layout: 'family',
+    fields: [
+      ['adresse_actuelle', 'Adresse actuelle', 'text', true],
+      ['situation_matrimoniale', 'Situation matrimoniale', 'situation'],
+      ['nom_conjoint', 'Nom du conjoint'],
+      ['date_mariage', 'Date de mariage', 'date'],
+    ],
+  },
+  {
     title: 'Enfants',
+    icon: 'baby', tone: 'rose', layout: 'children',
     fields: Array.from({ length: 6 }, (_, index) => {
       const number = index + 1
       return [
@@ -79,6 +94,7 @@ const personalGroups = [
 const contactGroups = [
   {
     title: 'Coordonnées personnelles',
+    icon: 'phone', tone: 'aqua', layout: 'contacts',
     fields: [
       ['numero_perso', 'Téléphone personnel', 'phone', true],
       ['numero_mvola', 'Numéro Mvola', 'phone', true],
@@ -89,6 +105,7 @@ const contactGroups = [
   },
   {
     title: "Personne à contacter en cas d'urgence",
+    icon: 'emergency', tone: 'rose', layout: 'emergency',
     fields: [
       ['personne_urgence', "Nom du contact d'urgence"],
       ['contact_urgence', "Téléphone du contact d'urgence", 'phone', true],
@@ -99,6 +116,7 @@ const contactGroups = [
 const trainingGroups = [
   {
     title: 'Diplômes et domaines d’étude',
+    icon: 'cap', tone: 'lilac',
     paired: true,
     fields: [
       ['diplome_obtenu_1', 'Type de diplôme 1'],
@@ -110,6 +128,7 @@ const trainingGroups = [
   },
   {
     title: 'Langues',
+    icon: 'language', tone: 'aqua',
     paired: true,
     fields: [
       ['langue_1', 'Langue 1', 'language'],
@@ -122,6 +141,7 @@ const trainingGroups = [
   },
   {
     title: 'Dialecte',
+    icon: 'globe', tone: 'lilac',
     fields: [
       ['dialecte', 'Dialecte', 'dialect'],
       ['autre_dialecte', 'Précisez le dialecte', 'wide'],
@@ -799,7 +819,7 @@ function Collaborateurs({
 
     return (
       <label className={`collaborator-field collaborator-field-${name}${kind === 'wide' ? ' collaborator-field-wide' : ''}`} key={name}>
-        <span>{label}{inputRequired && <b aria-label="obligatoire"> *</b>}</span>
+        <CollaboratorFieldLabel name={name} kind={kind} required={inputRequired}>{label}</CollaboratorFieldLabel>
         {input}
         {kind === 'phone' && hasValue(form[name]) &&
           (form[name][0] !== '3' || (form[name].length === 9 && !isValidPhone(form[name])) ? (
@@ -1077,14 +1097,16 @@ function Collaborateurs({
       {isStandalone && (
         <div className="workspace-sticky-header collaborator-sticky-header">
           <header className="collaborators-heading">
-            <div>
-              <span className="collaborators-eyebrow">Identification / Parcours collaborateur</span>
-              <h2>{isSelfService ? 'Mon profil collaborateur' : 'Utilisateur'}</h2>
+            <div className="collaborator-heading-identity">
+              <CollaboratorIconChip icon="badge" tone="mint" className="collaborator-heading-icon"/>
+              <div>
+              <h2>{isSelfService ? 'Mon profil collaborateur' : 'Dossier collaborateur'}</h2>
               <p>
                 {isSelfService
                   ? 'Complétez vos informations personnelles et professionnelles.'
                   : 'Informations saisies par le collaborateur, le HRBP puis le HRO.'}
               </p>
+              </div>
             </div>
             {actionLabel && (
               <button
@@ -1098,6 +1120,7 @@ function Collaborateurs({
                   (['hrbp', 'hro'].includes(activeSection) && isLoadingFprs)
                 }
               >
+                <CollaboratorIcon name="save"/>
                 {isSubmitting ? 'Enregistrement…' : actionLabel}
               </button>
             )}
@@ -1122,11 +1145,13 @@ function Collaborateurs({
                   key={section.id}
                   onClick={() => setActiveSection(section.id)}
                 >
-                  <span aria-hidden="true">{section.icon}</span>
-                  {section.label}
-                  {section.id !== 'liste' && (
-                    <small>{status === 'complete' ? 'Complété' : status === 'incomplete' ? 'À compléter' : 'Optionnel'}</small>
-                  )}
+                  <CollaboratorIconChip icon={section.icon} tone={section.tone}/>
+                  <span className="collaborator-tab-copy">
+                    <strong>{section.label}</strong>
+                    {section.id !== 'liste' && (
+                      <small>{status === 'complete' ? 'Complété' : status === 'incomplete' ? 'À compléter' : 'Optionnel'}</small>
+                    )}
+                  </span>
                 </button>
               )
             })}
@@ -1154,7 +1179,8 @@ function Collaborateurs({
           hidden={activeSection !== 'collaborateur'}
         >
           <div className="collaborator-step-help">
-            Le collaborateur saisit lui-même ses informations. La FPR sera choisie plus tard par le HRBP.
+            <CollaboratorIcon name="info"/>
+            <span>Le collaborateur saisit lui-même ses informations. La FPR sera choisie plus tard par le HRBP.</span>
           </div>
           <nav className="collaborator-detail-tabs" aria-label="Informations du collaborateur" role="tablist">
             {collaboratorSections.map((section) => {
@@ -1170,8 +1196,11 @@ function Collaborateurs({
                   key={section.id}
                   onClick={() => setActiveCollaboratorSection(section.id)}
                 >
-                  {section.label}
-                  <small>{status === 'complete' ? 'Complété' : status === 'incomplete' ? 'À compléter' : 'Optionnel'}</small>
+                  <CollaboratorIconChip icon={section.icon} tone={section.tone}/>
+                  <span className="collaborator-tab-copy">
+                    <strong>{section.label}</strong>
+                    <small>{status === 'complete' ? 'Complété' : status === 'incomplete' ? 'À compléter' : 'Optionnel'}</small>
+                  </span>
                 </button>
               )
             })}
@@ -1191,40 +1220,49 @@ function Collaborateurs({
                 hidden={activeCollaboratorSection !== section.id}
                 key={section.id}
               >
-                {groups.map((group) => (
-                  <fieldset
-                    className={`collaborator-field-group${group.paired ? ' collaborator-field-group-paired' : ''}${group.title === 'Informations personnelles' ? ' collaborator-field-group-personal' : ''}`}
-                    key={group.title}
-                  >
-                    <legend>{group.title}</legend>
-                    <div className="collaborator-fields-grid">
-                      {group.fields
-                        .filter(([name]) => {
-                          if (name === 'autre_langue') {
-                            return form.langue_1 === 'Autre'
-                              || form.langue_2 === 'Autre'
-                              || hasValue(form.autre_langue)
-                          }
-                          if (name === 'niveau_autre_langue') {
-                            return hasValue(form.autre_langue)
-                          }
-                          if (name === 'autre_dialecte') {
-                            return form.dialecte === 'Autre'
-                              || hasValue(form.autre_dialecte)
-                          }
-                          return true
-                        })
-                        .map(([name, label, kind = 'text', required = false]) =>
-                          renderInput([
-                            name,
-                            label,
-                            kind,
-                            required || requiredCollaboratorFields.includes(name),
-                          ]),
-                        )}
-                    </div>
-                  </fieldset>
-                ))}
+                {groups.map((group) => {
+                  const fields = group.fields
+                    .filter(([name]) => {
+                      if (name === 'autre_langue') {
+                        return form.langue_1 === 'Autre' || form.langue_2 === 'Autre' || hasValue(form.autre_langue)
+                      }
+                      if (name === 'niveau_autre_langue') return hasValue(form.autre_langue)
+                      if (name === 'autre_dialecte') return form.dialecte === 'Autre' || hasValue(form.autre_dialecte)
+                      return true
+                    })
+                  const field = ([name, label, kind = 'text', required = false]) =>
+                    renderInput([name, label, kind, required || requiredCollaboratorFields.includes(name)])
+                  return (
+                    <fieldset
+                      className={`collaborator-field-group${group.paired ? ' collaborator-field-group-paired' : ''}`}
+                      data-tone={group.tone}
+                      data-layout={group.layout || 'standard'}
+                      key={group.title}
+                    >
+                      <legend>
+                        <span className="collaborator-group-title">
+                          <CollaboratorIconChip icon={group.icon} tone={group.tone}/>
+                          <span>{group.title}</span>
+                        </span>
+                      </legend>
+                      {group.layout === 'children' ? (
+                        <div className="collaborator-children-grid">
+                          {Array.from({length:6}, (_,index) => (
+                            <div className="collaborator-child-card" key={index}>
+                              <div className="collaborator-fields-grid">
+                                {fields.slice(index*3,index*3+3).map(field)}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="collaborator-fields-grid">
+                          {fields.map(field)}
+                        </div>
+                      )}
+                    </fieldset>
+                  )
+                })}
               </div>
             )
           })}
@@ -1245,7 +1283,7 @@ function Collaborateurs({
           </div>
           <div className="collaborator-fields-grid collaborator-workflow-grid collaborator-hrbp-controls">
             <label className="collaborator-field">
-              <span>FPR à attribuer aux collaborateurs sans FPR</span>
+              <CollaboratorFieldLabel name="nom_fpr">FPR à attribuer aux collaborateurs sans FPR</CollaboratorFieldLabel>
               <select
                 value={hrbpFprId}
                 onChange={(event) => setHrbpFprId(event.target.value)}
@@ -1276,9 +1314,9 @@ function Collaborateurs({
               </div>
             ) : (
               <div className="collaborator-excel-actions">
-                <button type="button" onClick={() => downloadTemplate('hrbp')}>Télécharger le modèle CSV pour Excel</button>
+                <button type="button" onClick={() => downloadTemplate('hrbp')}><CollaboratorIcon name="download"/> Télécharger le modèle CSV pour Excel</button>
                 <label className="collaborator-excel-upload">
-                  Choisir un fichier .xlsx
+                  <CollaboratorIcon name="upload"/> Choisir un fichier .xlsx
                   <input type="file" accept=".xlsx" onChange={handleHrbpExcel} />
                 </label>
               </div>
@@ -1289,7 +1327,7 @@ function Collaborateurs({
             hrbpEligibleCollaborators.length ? (
               <div className="collaborator-bulk-list">
                 {hrbpEligibleCollaborators.map((item) => (
-                  <div className="collaborator-bulk-row" key={item.id}>
+                  <div className="collaborator-bulk-row collaborator-hrbp-row" key={item.id}>
                     <label className="collaborator-bulk-check">
                       <input
                         type="checkbox"
@@ -1299,7 +1337,7 @@ function Collaborateurs({
                       <span><strong>{fullName(item)}</strong><small>{item.matricule_cnto} · {item.nom_fpr || 'Sans FPR'}</small></span>
                     </label>
                     <label className="collaborator-group-matricule">
-                      <span>Matricule groupe (facultatif)</span>
+                      <CollaboratorFieldLabel name="matricule_groupe">Matricule groupe (facultatif)</CollaboratorFieldLabel>
                       <input
                         value={hrbpGroupValues[item.id] || ''}
                         onChange={(event) => {
@@ -1322,7 +1360,7 @@ function Collaborateurs({
                       />
                     </label>
                     <label className="collaborator-group-matricule">
-                      <span>Date d'embauche <b>*</b></span>
+                      <CollaboratorFieldLabel name="date_embauche" required>Date d’embauche</CollaboratorFieldLabel>
                       <input
                         type="date"
                         value={hrbpHireDateValues[item.id] ?? item.date_embauche ?? ''}
@@ -1340,7 +1378,7 @@ function Collaborateurs({
                         }}
                       />
                     </label>
-                    <label className="collaborator-bulk-check"><input type="checkbox" checked={Boolean(hrbpFormation[item.id])} onChange={event=>{const checked=event.target.checked;setHrbpFormation(current=>({...current,[item.id]:checked}));if(checked)setHrbpSelectedIds(current=>current.includes(item.id)?current:[...current,item.id])}}/><span>Formation nécessaire</span></label>
+                    <label className="collaborator-bulk-check"><input type="checkbox" checked={Boolean(hrbpFormation[item.id])} onChange={event=>{const checked=event.target.checked;setHrbpFormation(current=>({...current,[item.id]:checked}));if(checked)setHrbpSelectedIds(current=>current.includes(item.id)?current:[...current,item.id])}}/><CollaboratorIconChip icon="cap" tone="lilac"/><span>Formation nécessaire</span></label>
                   </div>
                 ))}
               </div>
@@ -1402,9 +1440,9 @@ function Collaborateurs({
             </div>
             {hroMode === 'excel' ? (
               <div className="collaborator-excel-actions">
-                <button type="button" onClick={() => downloadTemplate('hro')}>Télécharger le modèle CSV pour Excel</button>
+                <button type="button" onClick={() => downloadTemplate('hro')}><CollaboratorIcon name="download"/> Télécharger le modèle CSV pour Excel</button>
                 <label className="collaborator-excel-upload">
-                  Choisir un fichier .xlsx
+                  <CollaboratorIcon name="upload"/> Choisir un fichier .xlsx
                   <input type="file" accept=".xlsx" onChange={handleHroExcel} />
                 </label>
               </div>
@@ -1451,7 +1489,7 @@ function Collaborateurs({
                               setHroAccountValues(current=>({...current,[item.id]:{...account,...current[item.id],[need.key]:checked}}))
                               setHroSelectedIds(current=>current.includes(item.id)?current:[...current,item.id])
                             }} />
-                            <span>{need.label}</span>
+                            <CollaboratorIcon name={need.key === 'loginYasBesoin' ? 'key' : 'mail'}/><span>{need.label}</span>
                           </label>
                         ))}
                       </div>
@@ -1471,7 +1509,7 @@ function Collaborateurs({
                         }
                         return <div className="hro-compact-field" key={field.key}>
                           <div className="hro-field-heading">
-                            <label htmlFor={`hro-${item.id}-${field.key}`}>{field.label}{field.required && <span className="hro-required"> *</span>}</label>
+                            <label htmlFor={`hro-${item.id}-${field.key}`}><CollaboratorFieldLabel name={field.key} required={field.required}>{field.label}</CollaboratorFieldLabel></label>
                             
                           </div>
                           <input id={`hro-${item.id}-${field.key}`} type={field.email?'email':'text'} value={account[field.key] || ''} disabled={!needed} placeholder={needed?field.placeholder:'Non nécessaire'} onChange={e=>update(field.key,e.target.value)} />
@@ -1527,14 +1565,14 @@ function Collaborateurs({
           </div>
           <div className="collaborator-toolbar">
             <label className="collaborator-fpr-select">
-              <span>Filtrer par FPR</span>
+              <CollaboratorFieldLabel name="nom_fpr">Filtrer par FPR</CollaboratorFieldLabel>
               <select value={selectedFprId} onChange={handleFprChange} disabled={isLoadingFprs}>
                 <option value="">Toutes les FPR</option>
                 {fprs.map((fpr) => <option key={fpr.id} value={fpr.id}>{fpr.nom_fpr}</option>)}
               </select>
             </label>
             <button className="collaborator-refresh" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={isLoadingCollaborators}>
-              ↻ Actualiser
+              <CollaboratorIcon name="refresh"/> Actualiser
             </button>
           {['rh','hrbp'].includes(user?.role)&&<a className="collaborator-refresh" style={{display:'inline-flex',alignItems:'center',gap:7,textDecoration:'none'}} href={'/api/identification-collaborateur/export/xlsx'+(selectedFpr?'?nom_fpr='+encodeURIComponent(selectedFpr.nom_fpr):'')} download="collaborateurs_lies.xlsx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Exporter Excel</a>}
           </div>
